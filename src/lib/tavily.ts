@@ -1,12 +1,23 @@
 // Minimal Tavily Search client. Docs: https://docs.tavily.com/documentation/api-reference/endpoint/search
 
+// Sites the answer may rely on: government agencies first, plus a few established
+// non-government bodies that handle business and neighbor disputes.
 export const OFFICIAL_DOMAINS = [
+  // City, county, state, transit, utilities
   "seattle.gov",
   "kingcounty.gov",
   "wsdot.wa.gov",
   "soundtransit.org",
   "pse.com",
-  "wa.gov",
+  "wa.gov", // includes atg.wa.gov (consumer complaints), lni.wa.gov (contractors, wages)
+  // Federal consumer protection
+  "ftc.gov",
+  "consumerfinance.gov",
+  "usa.gov",
+  // Non-government: mediation, legal help, business complaints
+  "kcdrc.org", // Dispute Resolution Center of King County
+  "washingtonlawhelp.org",
+  "bbb.org",
 ];
 
 // Neighborhood blogs and forums where residents talk about local problems.

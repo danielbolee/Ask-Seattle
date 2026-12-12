@@ -3,7 +3,7 @@
 // with recent local news and neighborhood blog posts found through Tavily.
 
 import { COMMUNITY_DOMAINS, tavilySearch, type TavilyResult } from "./tavily";
-import type { Mention, Signal } from "./schema";
+import type { IssueType, Mention, Signal } from "./schema";
 
 const CITY_DATA = "https://data.seattle.gov/resource/5ngg-rpne.json";
 const GEOCODER =
@@ -157,7 +157,7 @@ function summarize(
       headline: `A few others have noticed. ${nearText} similar ${near === 1 ? "report" : "reports"} near here in the last 30 days.`,
     };
   }
-  if ((citywide30 ?? 0) >= 50 || news >= 2) {
+  if ((citywide30 ?? 0) >= 50) {
     return {
       level: "some",
       headline: nearby
@@ -165,15 +165,28 @@ function summarize(
         : "This is a known issue across Seattle.",
     };
   }
-  return { level: "first", headline: "You may be the first to report this." };
+  // No city counts for this kind of issue: say only what the news search supports.
+  if (news >= 1) {
+    return {
+      level: "some",
+      headline: `Others may be dealing with this too. ${news} recent news ${news === 1 ? "story touches" : "stories touch"} on it.`,
+    };
+  }
+  return {
+    level: "first",
+    headline: nearby
+      ? "You may be the first to report this."
+      : "We couldn't find others reporting this yet.",
+  };
 }
 
 export async function buildSignal(input: {
+  issueType: IssueType;
   category: string | null;
   mapQuery: string;
   topicQuery: string;
 }): Promise<Signal> {
-  const { category, mapQuery, topicQuery } = input;
+  const { issueType, category, mapQuery, topicQuery } = input;
 
   const [center, trend, mentions] = await Promise.all([
     geocode(mapQuery).catch(() => null),
@@ -189,6 +202,7 @@ export async function buildSignal(input: {
 
   return {
     ...summarize(nearby, citywide30, mentions),
+    issueType,
     category,
     center,
     radiusMeters: RADIUS_METERS,

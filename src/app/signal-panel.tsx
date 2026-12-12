@@ -132,8 +132,9 @@ export function SignalPanel({ signal }: { signal: Signal }) {
 
         {!signal.category && (
           <p className="text-sm text-stone-600">
-            The city doesn&apos;t publish report counts for this kind of problem, so this is
-            based on recent news and neighborhood posts only.
+            {signal.issueType === "business" || signal.issueType === "neighbor"
+              ? "The city's open data doesn't count this kind of complaint, so this is based on recent news and neighborhood posts only."
+              : "The city doesn't publish report counts for this kind of problem, so this is based on recent news and neighborhood posts only."}
           </p>
         )}
 

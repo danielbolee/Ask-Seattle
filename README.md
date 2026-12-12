@@ -6,7 +6,8 @@ Seattle residents run into small infrastructure problems (closed sidewalks, outa
 potholes) and can't tell who to tell or whether anyone already has. This app puts every report on a shared
 map, shows who it was reported to, and drafts the message to the right contact.
 
-- `/` is the report flow: describe a problem in any language, see whether others are reporting it
+- `/` is the report flow: describe any problem (a pothole, a business that wronged you, a neighbor
+  issue) in any language, see whether others are reporting it
   ("Is it just me?"), find who handles it, get a drafted report, and add it to the map.
 - `/map` is the shared map of reports.
 
@@ -59,6 +60,12 @@ Categories: `pothole`, `sidewalk`, `road_closure`, `transit`, `outage`, `streetl
 4. Claude Opus writes the agency, reporting channels and a draft report from the official pages only.
 
 The page then offers to save the report through `POST /api/reports`, so it appears on `/map`.
+Neighbor issues are never saved to the public map, to avoid pinning a private person's address on
+one side's word.
+
+Beyond government sites, the search also covers a few established bodies for business and neighbor
+disputes (state Attorney General consumer protection, Labor & Industries, FTC, CFPB, the Dispute
+Resolution Center of King County, WashingtonLawHelp, BBB). The list is in `src/lib/tavily.ts`.
 
 ## Decisions
 
