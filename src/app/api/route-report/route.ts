@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { tavilySearch, type TavilyResult } from "@/lib/tavily";
+import { tavilyExtract, tavilySearch, type TavilyResult } from "@/lib/tavily";
 import { buildSignal } from "@/lib/signal";
 import { AnswerSchema, PlanSchema, type Source, type StreamEvent } from "@/lib/schema";
 
@@ -14,6 +14,8 @@ const ANSWER_SYSTEM = `You help Seattle residents work out who to tell about a p
 You are given the resident's description, an optional location, and numbered search results from official government sites, fetched live just now.
 
 Rules:
+- Some sources are full pages in markdown; links inside them (for example to a report form or a status map) are part of that source and may be used as channels.
+- Prefer the most direct way to file the report: a link to the report form itself over a general information page.
 - Answer only from the numbered sources. Every channel (link, phone number, app, email) must appear in a source; copy it exactly and give that source's number. Never invent a URL or phone number.
 - If the problem could be an immediate danger to life or safety (downed power line, fire, crime in progress, someone in medical distress), set emergency to true and tell the resident to call 911 first.
 - If who is responsible depends on exactly where it is (for example a city street versus a state highway), say so in jurisdiction_note.
@@ -21,6 +23,9 @@ Rules:
 - Write summary, notes and the draft report in the same language the resident used. Keep agency names and URLs as they appear in the sources.
 - If the sources do not clearly answer the question, set confidence to low and say what is missing in caveat. Do not guess.
 - This is information to help the resident reach the right office. It is not legal advice.`;
+
+const EXTRACT_PAGES = 3;
+const EXTRACT_CHARS = 8000;
 
 function formatSources(results: TavilyResult[]): string {
   return results
@@ -95,7 +100,23 @@ export async function POST(req: Request) {
             "The search found no official pages for this. Try describing the problem differently.",
           );
         }
-        const sources: Source[] = top.map((r, i) => ({ n: i + 1, title: r.title, url: r.url }));
+
+        // 2b. Read the best pages in full with Tavily Extract, so direct links to
+        // report forms (which search snippets usually cut off) reach the answer.
+        send({ type: "step", text: `Opening the top ${Math.min(EXTRACT_PAGES, top.length)} pages with Tavily Extract` });
+        const pages = await tavilyExtract(top.slice(0, EXTRACT_PAGES).map((r) => r.url)).catch(
+          () => new Map<string, string>(),
+        );
+        for (const r of top) {
+          const full = pages.get(r.url);
+          if (full) r.content = full.slice(0, EXTRACT_CHARS);
+        }
+        const sources: Source[] = top.map((r, i) => ({
+          n: i + 1,
+          title: r.title,
+          url: r.url,
+          full: pages.has(r.url),
+        }));
         send({ type: "sources", sources });
 
         // 3. Write the answer from those sources only.

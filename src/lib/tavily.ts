@@ -66,3 +66,30 @@ export async function tavilySearch(
   const data = (await res.json()) as { results?: TavilyResult[] };
   return data.results ?? [];
 }
+
+// Tavily Extract: reads whole pages (as markdown, links included) instead of search snippets.
+// Docs: https://docs.tavily.com/documentation/api-reference/endpoint/extract
+// Returns url → page content. Pages that fail to extract are left out, not thrown.
+export async function tavilyExtract(urls: string[]): Promise<Map<string, string>> {
+  const apiKey = process.env.TAVILY_API_KEY;
+  if (!apiKey) throw new Error("TAVILY_API_KEY is not set");
+  if (urls.length === 0) return new Map();
+
+  const res = await fetch("https://api.tavily.com/extract", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({ urls, extract_depth: "basic", format: "markdown" }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok) throw new Error(`Tavily extract failed (${res.status})`);
+
+  const data = (await res.json()) as { results?: { url: string; raw_content?: string }[] };
+  const pages = new Map<string, string>();
+  for (const page of data.results ?? []) {
+    if (page.raw_content?.trim()) pages.set(page.url, page.raw_content);
+  }
+  return pages;
+}

@@ -74,7 +74,8 @@ export const AnswerSchema = z.object({
 export type Plan = z.infer<typeof PlanSchema>;
 export type Answer = z.infer<typeof AnswerSchema>;
 
-export type Source = { n: number; title: string; url: string };
+// full: the whole page was read with Tavily Extract, not just a search snippet.
+export type Source = { n: number; title: string; url: string; full?: boolean };
 
 // "Is it just me?": how widely this problem is being reported.
 export type Mention = { title: string; url: string; date?: string; kind: "news" | "community" };

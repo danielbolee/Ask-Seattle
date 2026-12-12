@@ -50,7 +50,8 @@ Categories: `pothole`, `sidewalk`, `road_closure`, `transit`, `outage`, `streetl
 
 1. Claude Haiku plans two English search queries and picks a city category, a news topic and a
    geocoder-friendly location ([`src/lib/schema.ts`](src/lib/schema.ts)).
-2. Tavily searches official domains only ([`src/lib/tavily.ts`](src/lib/tavily.ts)).
+2. Tavily Search finds pages on official domains only, then Tavily Extract reads the top three in
+   full so direct report-form links reach the answer ([`src/lib/tavily.ts`](src/lib/tavily.ts)).
 3. In parallel, [`src/lib/signal.ts`](src/lib/signal.ts) builds the "Is it just me?" signal: similar
    requests within half a mile and an eight-week citywide trend from Seattle's open Customer Service
    Requests data (the Find It, Fix It feed, read-only), plus recent news and neighborhood blog posts

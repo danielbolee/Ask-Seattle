@@ -336,6 +336,7 @@ export default function Home() {
                     <span className="line-clamp-1">{s.title}</span>
                     <span className="block text-xs text-stone-500 no-underline">
                       {hostOf(s.url)}
+                      {s.full && " · read in full"}
                     </span>
                   </a>
                 </li>
