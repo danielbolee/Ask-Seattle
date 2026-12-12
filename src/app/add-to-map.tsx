@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { Category, NewReport } from "@/lib/report";
+import type { Category, NewReport, Report } from "@/lib/report";
 import type { Answer, Signal, Source } from "@/lib/schema";
 
 // City service-request categories → the map's categories.
@@ -22,6 +22,7 @@ type Props = {
 /** Saves the resident's report to the shared map through POST /api/reports. */
 export function AddToMap({ problem, result, signal, sources }: Props) {
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  const [savedId, setSavedId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const center = signal?.center ?? null;
 
@@ -69,6 +70,8 @@ export function AddToMap({ problem, result, signal, sources }: Props) {
         const data = (await res.json().catch(() => null)) as { error?: string } | null;
         throw new Error(data?.error ?? `Couldn't save the report (${res.status}).`);
       }
+      const saved = (await res.json()) as Report;
+      setSavedId(saved.id);
       setState("saved");
     } catch (e) {
       setState("idle");
@@ -80,8 +83,11 @@ export function AddToMap({ problem, result, signal, sources }: Props) {
     return (
       <p className="text-sm text-emerald-800">
         Added to the map.{" "}
-        <Link href="/map" className="font-medium underline underline-offset-2">
-          See it with everyone else&apos;s reports
+        <Link
+          href={savedId ? `/map?report=${encodeURIComponent(savedId)}` : "/map"}
+          className="font-medium underline underline-offset-2"
+        >
+          See it on the map
         </Link>
       </p>
     );

@@ -1,4 +1,6 @@
-import { SEATTLE_BOUNDS } from "./report.ts";
+const SEATTLE_BOUNDS = {
+  minLat: 47.48, maxLat: 47.74, minLng: -122.46, maxLng: -122.22,
+} as const;
 
 export const PLANTING_RULES_URL =
   "https://www.seattle.gov/transportation/permits-and-services/permits/planting-in-the-right-of-way";

@@ -107,7 +107,7 @@ export default function PlantingStripPage() {
     <main className="min-h-dvh bg-[#faf8f4] px-5 py-10 text-stone-900">
       <div className="mx-auto max-w-3xl space-y-6">
         <nav className="flex flex-wrap gap-5 text-sm" aria-label="Site">
-          <Link href="/" className={linkClass}>Who do I tell?</Link>
+          <Link href="/" className={linkClass}>Ask Seattle</Link>
           <Link href="/map" className={linkClass}>Map of reports</Link>
         </nav>
         <header>

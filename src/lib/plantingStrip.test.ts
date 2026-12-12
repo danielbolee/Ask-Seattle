@@ -56,6 +56,14 @@ test("queries nearby polylines in meters with explicit WGS84 output, not compute
   assert.deepEqual(await findFrontages(47.6145, -122.3194, fetcher), { frontages: [], truncated: false });
 });
 
+test("retains Seattle-wide frontage lookup outside the downtown reports service area", async () => {
+  const fetcher: typeof fetch = async (input) => {
+    assert.equal(new URL(String(input)).searchParams.get("geometry"), "-122.3,47.7");
+    return Response.json({ features: [] });
+  };
+  assert.deepEqual(await findFrontages(47.7, -122.3, fetcher), { frontages: [], truncated: false });
+});
+
 test("does not turn a failed or malformed city response into no records", async () => {
   await assert.rejects(findFrontages(47.6145, -122.3194, response({ error: { code: 400 } })), /city service/i);
   await assert.rejects(findFrontages(47.6145, -122.3194, response({})), /invalid frontage/);

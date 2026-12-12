@@ -34,12 +34,17 @@ export type Report = {
 /** Body of POST /api/reports. The server sets id, createdAt and isDemo. */
 export type NewReport = Omit<Report, "id" | "createdAt" | "isDemo">;
 
-/** Rough bounding box of the City of Seattle. */
-export const SEATTLE_BOUNDS = {
-  minLat: 47.48,
-  maxLat: 47.74,
-  minLng: -122.46,
-  maxLng: -122.22,
+/**
+ * Service area: downtown Seattle and the neighborhoods around it (Belltown, South Lake Union,
+ * the downtown core, Pioneer Square, the International District, First Hill, west Capitol Hill).
+ * The API only accepts reports inside it and the map is locked to it.
+ */
+export const SERVICE_AREA = {
+  name: "downtown Seattle",
+  minLat: 47.595,
+  maxLat: 47.632,
+  minLng: -122.362,
+  maxLng: -122.312,
 } as const;
 
 export function isCategory(v: unknown): v is Category {

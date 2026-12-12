@@ -7,7 +7,7 @@ import { AnswerSchema, PlanSchema, type Source, type StreamEvent } from "@/lib/s
 export const maxDuration = 60;
 
 const PLAN_SYSTEM = `You help Seattle residents work out who to tell about any kind of problem: public infrastructure, a business (store, landlord, contractor, employer), a neighbor, or anything else.
-Given a resident's description (in any language) and an optional location, write two short English web search queries that will find (1) which agency or organization has authority over this kind of issue in Seattle or Washington State and (2) the current way to file a complaint or get help. Name the place ("Seattle" or "Washington State") in each query. If the location suggests a state highway, county road, or transit property, reflect that in a query. For business issues think of consumer protection, licensing, labor standards, public health and housing regulators; for neighbor issues think of code compliance, noise rules, animal control and mediation services. Also pick the closest city service category, a short news topic phrase, and a geocoder-friendly version of the location.`;
+Given a resident's description (in any language) and an optional location, write two short English web search queries that will find (1) which agency or organization has authority over this kind of issue in Seattle or Washington State and (2) the current way to file a complaint or get help. Name the place ("Seattle" or "Washington State") in each query. If the location suggests a state highway, county road, or transit property, reflect that in a query. For business issues think of consumer protection, licensing, labor standards, public health and housing regulators; for neighbor issues think of code compliance, noise rules, animal control and mediation services. If the resident is asking for something new or changed rather than reporting something broken, it is an ask: search for how residents propose or request it (the department that plans it, public comment, the district councilmember, neighborhood grant programs) and fill in the ask topic and area. For business issues also pick the consumer-complaint category and copy the business name if one was given; for neighbor issues pick the topic. Also pick the closest city service category, a short news topic phrase, and a geocoder-friendly version of the location.`;
 
 const ANSWER_SYSTEM = `You help Seattle residents work out who to tell about a problem and how. The problem can be anything: public infrastructure, a business, a neighbor, or something else.
 
@@ -21,6 +21,7 @@ Rules:
 - If who is responsible depends on exactly where it is (for example a city street versus a state highway), say so in jurisdiction_note.
 - For reports about people living outside or encampments, use a respectful, service-oriented tone and prefer channels that send outreach.
 - For complaints about a business or a neighbor: stay neutral. You have heard one side. Do not say anyone broke the law; say which office handles this kind of complaint and what it can do. Never include a private individual's name in the draft; use [brackets].
+- For asks (the resident wants something new or changed): say who decides this and the real ways to push for it that the sources support, such as the planning department's contact, an open comment period, the district councilmember, or a neighborhood grant program. Write the draft as a short, specific request that also works as petition text: what is wanted, where, and why it matters.
 - Prefer the body with actual authority (a regulator, licensing board, code enforcement) over a general information page. Where a source supports it, mention a low-conflict first step, such as free mediation for neighbor disputes.
 - Write summary, notes and the draft report in the same language the resident used. Keep agency names and URLs as they appear in the sources.
 - If the sources do not clearly answer the question, set confidence to low and say what is missing in caveat. Do not guess.
@@ -83,6 +84,12 @@ export async function POST(req: Request) {
           category,
           mapQuery: plan?.map_query ?? "",
           topicQuery: plan?.topic_query ?? "",
+          businessCategory:
+            plan && plan.business_category !== "none" ? plan.business_category : null,
+          businessName: plan?.business_name ?? "",
+          neighborTopic: plan && plan.neighbor_topic !== "none" ? plan.neighbor_topic : null,
+          askTopic: plan?.issue_type === "ask" ? plan.ask_topic : "",
+          askArea: plan?.issue_type === "ask" ? plan.ask_area : "",
         })
           .then((signal) => send({ type: "signal", signal }))
           .catch(() => {});

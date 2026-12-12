@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateDemoReports } from "./seed.ts";
 import { validateNewReport } from "./validate.ts";
-import { CATEGORIES, SEATTLE_BOUNDS } from "./report.ts";
+import { CATEGORIES, SERVICE_AREA } from "./report.ts";
 
 test("same seed gives identical output", () => {
   assert.deepEqual(generateDemoReports(60, 42), generateDemoReports(60, 42));
@@ -25,8 +25,8 @@ test("every row passes the POST validator", () => {
   }
 });
 
-test("every row is inside Seattle bounds", () => {
-  const b = SEATTLE_BOUNDS;
+test("every row is inside the downtown service area", () => {
+  const b = SERVICE_AREA;
   for (const r of generateDemoReports(60, 42)) {
     assert.ok(r.lat >= b.minLat && r.lat <= b.maxLat, `lat ${r.lat}`);
     assert.ok(r.lng >= b.minLng && r.lng <= b.maxLng, `lng ${r.lng}`);

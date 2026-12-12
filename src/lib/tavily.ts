@@ -78,10 +78,19 @@ export async function tavilySearch(
   return data.results ?? [];
 }
 
+// Public posts in local groups, the closest open substitute for Reddit (which blocks search).
+export const SOCIAL_DOMAINS = ["facebook.com"];
+
+// Review and complaint pages about businesses.
+export const REVIEW_DOMAINS = ["yelp.com", "bbb.org", "angi.com", "trustpilot.com"];
+
 // Tavily Extract: reads whole pages (as markdown, links included) instead of search snippets.
 // Docs: https://docs.tavily.com/documentation/api-reference/endpoint/extract
 // Returns url → page content. Pages that fail to extract are left out, not thrown.
-export async function tavilyExtract(urls: string[]): Promise<Map<string, string>> {
+export async function tavilyExtract(
+  urls: string[],
+  depth: "basic" | "advanced" = "basic",
+): Promise<Map<string, string>> {
   const apiKey = process.env.TAVILY_API_KEY;
   if (!apiKey) throw new Error("TAVILY_API_KEY is not set");
   if (urls.length === 0) return new Map();
@@ -92,8 +101,8 @@ export async function tavilyExtract(urls: string[]): Promise<Map<string, string>
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
-    body: JSON.stringify({ urls, extract_depth: "basic", format: "markdown" }),
-    signal: AbortSignal.timeout(10000),
+    body: JSON.stringify({ urls, extract_depth: depth, format: "markdown" }),
+    signal: AbortSignal.timeout(depth === "advanced" ? 20000 : 10000),
   });
   if (!res.ok) throw new Error(`Tavily extract failed (${res.status})`);
 

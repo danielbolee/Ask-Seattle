@@ -26,26 +26,84 @@ export const CITY_CATEGORIES = [
 ] as const;
 
 // What kind of issue this is. Drives wording and whether it can go on the public map.
-export const ISSUE_TYPES = ["public", "business", "neighbor", "other"] as const;
+export const ISSUE_TYPES = ["public", "business", "neighbor", "ask", "other"] as const;
 export type IssueType = (typeof ISSUE_TYPES)[number];
 
 // Step 1: a fast model turns the resident's words into English search queries.
+// Business categories used by the Washington Attorney General's consumer complaint data.
+export const BUSINESS_CATEGORIES = [
+  "Contractors",
+  "Residential Landlord",
+  "Restaurants and Bars",
+  "Retail Sales",
+  "Electronic Shopping",
+  "Auto Sales",
+  "Auto Repair",
+  "Motor Vehicle Towing",
+  "Parking Lots & Garages",
+  "Health Care",
+  "Health and Diet Clubs",
+  "Personal Care Services",
+  "Telecommunications",
+  "Broadband Providers",
+  "Insurance",
+  "Commercial Banking",
+  "Credit Card Issuers",
+  "Collections",
+  "Financing",
+  "Mortgage Lending",
+  "Real Estate Agents & Agencies",
+  "Home and Condo owner associations",
+  "Moving Companies",
+  "Travel",
+  "Taxi Service",
+  "Educational Services",
+  "Legal Services",
+  "Exterminating & pest control Services",
+] as const;
+
+export const NEIGHBOR_TOPICS = [
+  "Noise",
+  "Barking or loose pets",
+  "Property upkeep or junk",
+  "Trees, fences or property lines",
+  "Parking",
+  "Smoke or odors",
+  "Harassment or threats",
+  "Suspected unpermitted construction",
+] as const;
+
 export const PlanSchema = z.object({
   queries: z
     .array(z.string())
     .describe("Two short English web search queries to find who has authority over this issue in Seattle or Washington State and how to file a complaint or get help"),
   issue_type: z
     .enum(ISSUE_TYPES)
-    .describe("public: streets, utilities, parks, transit, public spaces. business: a complaint about a company, landlord, contractor, employer or other business. neighbor: a dispute with or concern about a private individual or household. other: anything else."),
+    .describe("ask: the resident wants something new or changed rather than something broken fixed (more courts, a new crosswalk, a bus route, a policy change). public: something existing is broken, unsafe or dirty in streets, utilities, parks, transit, public spaces. business: a complaint about a company, landlord, contractor, employer or other business. neighbor: a dispute with or concern about a private individual or household. other: anything else."),
   possible_emergency: z
     .boolean()
     .describe("True if this could be an immediate danger to life or safety"),
   city_category: z
     .enum([...CITY_CATEGORIES, "none"])
-    .describe("The closest matching city service request category, or 'none' if nothing fits. Most business and neighbor issues are 'none'."),
+    .describe("The city service request category whose reports are about this same problem, or 'none'. Pick one only when other reports in that category would be the same kind of thing the resident is describing (a pothole report for a pothole). Use 'none' for requests for something new (a new court, crosswalk, bus route, more police), for policy opinions, and for most business and neighbor issues: counting unrelated maintenance reports would mislead the resident."),
+  business_category: z
+    .enum([...BUSINESS_CATEGORIES, "none"])
+    .describe("For business issues, the closest consumer-complaint category for the business involved. 'none' for other issue types or if nothing fits."),
+  business_name: z
+    .string()
+    .describe("The name of the business the resident named, exactly as they wrote it. Empty if they did not name one. Never a private individual's name."),
+  neighbor_topic: z
+    .enum([...NEIGHBOR_TOPICS, "none"])
+    .describe("For neighbor issues, the closest topic. 'none' for other issue types or if nothing fits."),
+  ask_topic: z
+    .string()
+    .describe("For asks only: the thing wanted, as a short lowercase plural noun phrase with no verbs or words like 'more' or 'new', e.g. 'basketball courts', 'crosswalks', 'protected bike lanes', 'public restrooms'. Empty for other issue types."),
+  ask_area: z
+    .string()
+    .describe("For asks only: the Seattle neighborhood it concerns, by its common full name, e.g. 'South Lake Union', 'Capitol Hill', 'Ballard'. 'Seattle' if citywide or unknown. Empty for other issue types."),
   topic_query: z
     .string()
-    .describe("A 2-5 word English phrase for finding recent local news about this kind of problem, e.g. 'Seattle potholes' or 'Seattle power outage'"),
+    .describe("A 3-6 word English phrase naming the specific complaint, for finding local news and public posts from other people with the same problem, e.g. 'Seattle potholes', 'Seattle neighbor barking dog complaint', 'Seattle contractor took deposit scam'. Describe the problem itself, not the agency that handles it."),
   map_query: z
     .string()
     .describe("The location rewritten for a geocoder, e.g. 'Rainier Ave S & S Genesee St, Seattle, WA' (use '&' for intersections) or 'Cal Anderson Park, Seattle, WA'. Empty if no location was given."),
@@ -91,7 +149,46 @@ export type Answer = z.infer<typeof AnswerSchema>;
 export type Source = { n: number; title: string; url: string; full?: boolean };
 
 // "Is it just me?": how widely this problem is being reported.
-export type Mention = { title: string; url: string; date?: string; kind: "news" | "community" };
+export type Mention = {
+  title: string;
+  url: string;
+  date?: string;
+  kind: "news" | "community" | "social" | "reviews";
+};
+
+// Official complaint records for issues outside the city's Find It, Fix It data.
+export type OfficialData = {
+  category: string | null;
+  businessName: string;
+  namedCount: number | null;
+  categoryCount: number | null;
+  stats: { value: string; label: string }[];
+  trend: { label: string; count: number }[];
+  trendCaption: string;
+  rows: { text: string; date: string; status: string }[];
+  rowsCaption: string;
+  source: string;
+};
+
+// Evidence that other people want the same new thing.
+export type AskData = {
+  topic: string;
+  area: string;
+  petitions: { title: string; url: string; signatures: number | null }[];
+  cityInput: { title: string; url: string; date?: string }[];
+};
+
+// The resident's City Council district and councilmember, read live from seattle.gov.
+export type Council = {
+  district: string;
+  name: string;
+  pageUrl: string;
+  email: string;
+  sourceUrl: string;
+};
+
+// People using this app who said the same kind of issue is happening to them.
+export type Tally = { key: string; label: string; count30: number };
 export type Signal = {
   issueType: IssueType;
   level: "widespread" | "some" | "first";
@@ -104,6 +201,10 @@ export type Signal = {
   citywide30: number | null;
   weekly: { weekStart: string; count: number }[];
   mentions: Mention[];
+  official: OfficialData | null;
+  ask: AskData | null;
+  council: Council | null;
+  tally: Tally | null;
 };
 
 // Events streamed from the API route to the page, one JSON object per line.
