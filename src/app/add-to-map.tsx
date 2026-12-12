@@ -25,6 +25,16 @@ export function AddToMap({ problem, result, signal, sources }: Props) {
   const [error, setError] = useState("");
   const center = signal?.center ?? null;
 
+  // The map is public. A pin on a neighbor's address would expose a private person
+  // on one side's word, so neighbor issues are never saved to it.
+  if (signal?.issueType === "neighbor") {
+    return (
+      <p className="text-sm text-stone-500">
+        Neighbor issues aren&apos;t added to the public map, to protect everyone&apos;s privacy.
+      </p>
+    );
+  }
+
   if (!center) {
     return (
       <p className="text-sm text-stone-500">

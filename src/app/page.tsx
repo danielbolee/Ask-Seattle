@@ -24,6 +24,17 @@ const EXAMPLES = [
     location: "Near Cal Anderson Park",
   },
   {
+    label: "Contractor took my deposit",
+    problem:
+      "A contractor took a $2,000 deposit for a fence three months ago, never started the work and stopped answering my calls",
+    location: "",
+  },
+  {
+    label: "Neighbor's dog barks all night",
+    problem: "My neighbor's dog barks for hours every night and I can't sleep",
+    location: "",
+  },
+  {
     label: "En español",
     problem: "Hay basura tirada ilegalmente en el callejón detrás de mi edificio",
     location: "Beacon Hill",
@@ -142,8 +153,9 @@ export default function Home() {
           Who do I tell?
         </h1>
         <p className="mt-3 text-lg text-stone-600">
-          Describe what&apos;s wrong. See if others are reporting it too, find who handles it,
-          and get your report written for you.
+          A pothole, a business that wronged you, a problem with a neighbor. Describe it, see if
+          others are dealing with it too, find who can act on it, and get your complaint written
+          for you.
         </p>
       </header>
 
@@ -162,7 +174,7 @@ export default function Home() {
           value={problem}
           onChange={(e) => setProblem(e.target.value)}
           rows={3}
-          placeholder="A traffic signal is stuck on red… in any language"
+          placeholder="A streetlight is out, a landlord won't return my deposit… in any language"
           className="w-full resize-none rounded-lg border border-stone-300 px-3 py-2.5 text-base text-stone-900 placeholder:text-stone-400 focus:border-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-700/20"
         />
         <label
@@ -254,7 +266,7 @@ export default function Home() {
 
           <div className="p-5 sm:p-6">
             <p className="text-xs font-medium uppercase tracking-wider text-stone-500">
-              Tell this office
+              Who to tell
             </p>
             <h2 className="mt-1 text-2xl font-semibold tracking-tight text-stone-900">
               {result.agency}
@@ -321,7 +333,7 @@ export default function Home() {
 
           <div className="border-t border-stone-200 bg-stone-50 px-5 py-4 sm:px-6">
             <p className="mb-2 text-xs font-medium uppercase tracking-wider text-stone-500">
-              Official sources · retrieved {retrievedOn}
+              Sources · retrieved {retrievedOn}
             </p>
             <ol className="space-y-1.5">
               {shownSources.map((s) => (
@@ -347,8 +359,9 @@ export default function Home() {
       )}
 
       <footer className="mt-10 text-xs text-stone-500">
-        Not an official City of Seattle service. Answers come from government pages searched
-        live with Tavily and summarized by Claude; check the source before you rely on it.
+        Not an official City of Seattle service and not legal advice. Answers come from
+        government and other established sites searched live with Tavily and summarized by
+        Claude; check the source before you rely on it.
       </footer>
     </main>
     </div>

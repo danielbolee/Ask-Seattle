@@ -19,19 +19,30 @@ export const CITY_CATEGORIES = [
   "Bicycle Facility Maintenance",
   "Dead Animal",
   "Nightlife Noise Complaint",
+  "Animal Noise",
+  "Nuisance Dogs in a Park",
+  "Business Related Complaint",
+  "Taxi, TNC, or Limousine Complaint or Compliment",
 ] as const;
+
+// What kind of issue this is. Drives wording and whether it can go on the public map.
+export const ISSUE_TYPES = ["public", "business", "neighbor", "other"] as const;
+export type IssueType = (typeof ISSUE_TYPES)[number];
 
 // Step 1: a fast model turns the resident's words into English search queries.
 export const PlanSchema = z.object({
   queries: z
     .array(z.string())
-    .describe("Two short English web search queries to find who handles this problem in Seattle and how to report it"),
+    .describe("Two short English web search queries to find who has authority over this issue in Seattle or Washington State and how to file a complaint or get help"),
+  issue_type: z
+    .enum(ISSUE_TYPES)
+    .describe("public: streets, utilities, parks, transit, public spaces. business: a complaint about a company, landlord, contractor, employer or other business. neighbor: a dispute with or concern about a private individual or household. other: anything else."),
   possible_emergency: z
     .boolean()
     .describe("True if this could be an immediate danger to life or safety"),
   city_category: z
     .enum([...CITY_CATEGORIES, "none"])
-    .describe("The closest matching city service request category, or 'none' if nothing fits"),
+    .describe("The closest matching city service request category, or 'none' if nothing fits. Most business and neighbor issues are 'none'."),
   topic_query: z
     .string()
     .describe("A 2-5 word English phrase for finding recent local news about this kind of problem, e.g. 'Seattle potholes' or 'Seattle power outage'"),
@@ -46,13 +57,15 @@ export const AnswerSchema = z.object({
   emergency_note: z
     .string()
     .describe("If emergency is true, one sentence telling the resident to call 911 and why. Otherwise empty."),
-  agency: z.string().describe("Name of the agency or department that handles this"),
+  agency: z
+    .string()
+    .describe("Name of the agency, office or organization best placed to act on this"),
   summary: z
     .string()
     .describe("One or two sentences: who handles this and why, in the resident's language"),
   jurisdiction_note: z
     .string()
-    .describe("If responsibility depends on location (city street vs state highway vs county), say so briefly. Otherwise empty."),
+    .describe("If who to tell depends on a detail (city street vs state highway; tenant vs owner; licensed vs unlicensed contractor), say so briefly. For neighbor and business issues, mention a reasonable first step such as raising it directly or free mediation, if a source supports it. Otherwise empty."),
   channels: z.array(
     z.object({
       label: z.string().describe("Short button label, e.g. 'Report online' or 'Call 206-684-3000'"),
@@ -63,7 +76,7 @@ export const AnswerSchema = z.object({
   ),
   draft_report: z
     .string()
-    .describe("A ready-to-paste report in the resident's language: what, where, why it matters. Use [brackets] for details the resident must fill in."),
+    .describe("A ready-to-paste report or complaint in the resident's language: what happened, where, when, and what they want done. Factual and calm; no accusations beyond what the resident said. Use [brackets] for details the resident must fill in."),
   sources_used: z.array(z.number()).describe("Numbers of the sources the answer relies on"),
   confidence: z.enum(["high", "medium", "low"]),
   caveat: z
@@ -80,6 +93,7 @@ export type Source = { n: number; title: string; url: string; full?: boolean };
 // "Is it just me?": how widely this problem is being reported.
 export type Mention = { title: string; url: string; date?: string; kind: "news" | "community" };
 export type Signal = {
+  issueType: IssueType;
   level: "widespread" | "some" | "first";
   headline: string;
   category: string | null;

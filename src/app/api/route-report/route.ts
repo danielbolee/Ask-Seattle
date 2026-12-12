@@ -6,12 +6,12 @@ import { AnswerSchema, PlanSchema, type Source, type StreamEvent } from "@/lib/s
 
 export const maxDuration = 60;
 
-const PLAN_SYSTEM = `You help Seattle residents report problems to local government.
-Given a resident's description (in any language) and an optional location, write two short English web search queries that will find (1) which Seattle-area agency handles this kind of problem and (2) the current official way to report it. Include "Seattle" in each query. If the location suggests a state highway, county road, or transit property, reflect that in a query. Also pick the closest city service category, a short news topic phrase, and a geocoder-friendly version of the location.`;
+const PLAN_SYSTEM = `You help Seattle residents work out who to tell about any kind of problem: public infrastructure, a business (store, landlord, contractor, employer), a neighbor, or anything else.
+Given a resident's description (in any language) and an optional location, write two short English web search queries that will find (1) which agency or organization has authority over this kind of issue in Seattle or Washington State and (2) the current way to file a complaint or get help. Name the place ("Seattle" or "Washington State") in each query. If the location suggests a state highway, county road, or transit property, reflect that in a query. For business issues think of consumer protection, licensing, labor standards, public health and housing regulators; for neighbor issues think of code compliance, noise rules, animal control and mediation services. Also pick the closest city service category, a short news topic phrase, and a geocoder-friendly version of the location.`;
 
-const ANSWER_SYSTEM = `You help Seattle residents work out who to tell about a problem and how.
+const ANSWER_SYSTEM = `You help Seattle residents work out who to tell about a problem and how. The problem can be anything: public infrastructure, a business, a neighbor, or something else.
 
-You are given the resident's description, an optional location, and numbered search results from official government sites, fetched live just now.
+You are given the resident's description, an optional location, and numbered search results fetched live just now from government sites and a few established organizations (mediation, legal help, business complaints).
 
 Rules:
 - Some sources are full pages in markdown; links inside them (for example to a report form or a status map) are part of that source and may be used as channels.
@@ -20,6 +20,8 @@ Rules:
 - If the problem could be an immediate danger to life or safety (downed power line, fire, crime in progress, someone in medical distress), set emergency to true and tell the resident to call 911 first.
 - If who is responsible depends on exactly where it is (for example a city street versus a state highway), say so in jurisdiction_note.
 - For reports about people living outside or encampments, use a respectful, service-oriented tone and prefer channels that send outreach.
+- For complaints about a business or a neighbor: stay neutral. You have heard one side. Do not say anyone broke the law; say which office handles this kind of complaint and what it can do. Never include a private individual's name in the draft; use [brackets].
+- Prefer the body with actual authority (a regulator, licensing board, code enforcement) over a general information page. Where a source supports it, mention a low-conflict first step, such as free mediation for neighbor disputes.
 - Write summary, notes and the draft report in the same language the resident used. Keep agency names and URLs as they appear in the sources.
 - If the sources do not clearly answer the question, set confidence to low and say what is missing in caveat. Do not guess.
 - This is information to help the resident reach the right office. It is not legal advice.`;
@@ -77,6 +79,7 @@ export async function POST(req: Request) {
         // In parallel with the official-site search: who else is reporting this?
         const category = plan && plan.city_category !== "none" ? plan.city_category : null;
         const signalTask = buildSignal({
+          issueType: plan?.issue_type ?? "other",
           category,
           mapQuery: plan?.map_query ?? "",
           topicQuery: plan?.topic_query ?? "",
@@ -85,7 +88,7 @@ export async function POST(req: Request) {
           .catch(() => {});
 
         // 2. Search official sites live with Tavily.
-        send({ type: "step", text: "Searching official sites with Tavily" });
+        send({ type: "step", text: "Searching government and trusted sites with Tavily" });
         const batches = await Promise.all(queries.map((q) => tavilySearch(q)));
         const seen = new Set<string>();
         const results: TavilyResult[] = [];
@@ -120,7 +123,7 @@ export async function POST(req: Request) {
         send({ type: "sources", sources });
 
         // 3. Write the answer from those sources only.
-        send({ type: "step", text: `Reading ${top.length} official pages` });
+        send({ type: "step", text: `Reading ${top.length} pages` });
         const answerResponse = await client.messages.parse({
           model: "claude-opus-5-5",
           max_tokens: 16000,
