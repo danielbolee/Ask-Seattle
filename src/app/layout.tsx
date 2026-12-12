@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Who do I tell? Seattle",
+  title: "Who do I ask? Seattle",
   description:
     "Describe a problem in Seattle. See if others are reporting it, find who handles it, and get your report written.",
 };

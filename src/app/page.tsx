@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Answer, Signal, Source, StreamEvent } from "@/lib/schema";
 import { AddToMap } from "./add-to-map";
 import { SignalPanel } from "./signal-panel";
+import { TakeAction } from "./take-action";
 
 const EXAMPLES = [
   {
@@ -150,7 +151,7 @@ export default function Home() {
           </Link>
         </div>
         <h1 className="text-4xl font-semibold tracking-tight text-stone-900 sm:text-5xl">
-          Who do I tell?
+          Who do I ask?
         </h1>
         <p className="mt-3 text-lg text-stone-600">
           A pothole, a business that wronged you, a problem with a neighbor. Describe it, see if
@@ -322,6 +323,13 @@ export default function Home() {
                 {result.caveat}
               </p>
             )}
+          </div>
+
+          <div className="border-t border-stone-200 px-5 py-4 sm:px-6">
+            <p className="mb-2 text-xs font-medium uppercase tracking-wider text-stone-500">
+              Take action
+            </p>
+            <TakeAction problem={problem} result={result} signal={signal} />
           </div>
 
           <div className="border-t border-stone-200 px-5 py-4 sm:px-6">

@@ -104,7 +104,7 @@ export default function MapShell() {
       <aside className="panel" data-open={sheetOpen} aria-label="Reports and filters">
         <div className="panel-head">
           <h1 className="sign">
-            <span className="sign-text">Who do I tell?</span>
+            <span className="sign-text">Who do I ask?</span>
           </h1>
           <button
             type="button"

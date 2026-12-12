@@ -7,6 +7,7 @@ import { businessComplaints } from "./official";
 import { getDb } from "./db";
 import { askKey, countTally } from "./tally";
 import { findAskSignal } from "./asks";
+import { councilFor } from "./council";
 import type { AskData, IssueType, Mention, OfficialData, Signal, Tally } from "./schema";
 
 const CITY_DATA = "https://data.seattle.gov/resource/5ngg-rpne.json";
@@ -313,8 +314,12 @@ export async function buildSignal(input: {
     tally = null;
   }
 
-  const near =
-    category && center ? await nearbyReports(category, center).catch(() => null) : null;
+  const [near, council] = await Promise.all([
+    category && center ? nearbyReports(category, center).catch(() => null) : null,
+    center && (issueType === "public" || issueType === "ask")
+      ? councilFor(center).catch(() => null)
+      : null,
+  ]);
 
   const nearby = near?.nearby ?? null;
   const citywide30 = trend?.citywide30 ?? null;
@@ -332,6 +337,7 @@ export async function buildSignal(input: {
     mentions,
     official,
     ask,
+    council,
     tally,
   };
 }

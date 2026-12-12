@@ -178,6 +178,15 @@ export type AskData = {
   cityInput: { title: string; url: string; date?: string }[];
 };
 
+// The resident's City Council district and councilmember, read live from seattle.gov.
+export type Council = {
+  district: string;
+  name: string;
+  pageUrl: string;
+  email: string;
+  sourceUrl: string;
+};
+
 // People using this app who said the same kind of issue is happening to them.
 export type Tally = { key: string; label: string; count30: number };
 export type Signal = {
@@ -194,6 +203,7 @@ export type Signal = {
   mentions: Mention[];
   official: OfficialData | null;
   ask: AskData | null;
+  council: Council | null;
   tally: Tally | null;
 };
 
