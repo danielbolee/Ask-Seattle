@@ -38,7 +38,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 // "This is happening to me too": an anonymous count kept by this app, by kind of issue only.
-function CountMeIn({ tally }: { tally: Tally }) {
+function CountMeIn({ tally, isAsk }: { tally: Tally; isAsk: boolean }) {
   const [count, setCount] = useState(tally.count30);
   const [state, setState] = useState<"idle" | "saving" | "done" | "error">("idle");
 
@@ -73,7 +73,7 @@ function CountMeIn({ tally }: { tally: Tally }) {
             <span className="text-xl font-semibold tabular-nums text-stone-900">{others}</span>{" "}
             {state === "done"
               ? others === 1 ? "other person" : "others"
-              : `${others === 1 ? "person" : "people"} using this site said the same`}{" "}
+              : `${others === 1 ? "person" : "people"} using this site ${isAsk ? (others === 1 ? "wants this too" : "want this too") : "said the same"}`}{" "}
             in the last 30 days
             {tally.label !== "other" && <span className="text-stone-500"> ({tally.label})</span>}.
           </>
@@ -87,7 +87,7 @@ function CountMeIn({ tally }: { tally: Tally }) {
           disabled={state === "saving"}
           className="shrink-0 rounded-full bg-emerald-800 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-900 disabled:opacity-60"
         >
-          Me too
+          {isAsk ? "I want this too" : "Me too"}
         </button>
       )}
     </div>
@@ -158,7 +158,88 @@ export function SignalPanel({ signal }: { signal: Signal }) {
       </div>
 
       <div className="p-5 sm:p-6">
-        {signal.tally && <CountMeIn key={signal.tally.key} tally={signal.tally} />}
+        {signal.tally && (
+          <CountMeIn key={signal.tally.key} tally={signal.tally} isAsk={signal.issueType === "ask"} />
+        )}
+
+        {signal.ask && (
+          <div className="mb-5">
+            <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-stone-500">
+              Petitions
+            </h3>
+            {signal.ask.petitions.length > 0 ? (
+              <ul className="space-y-2">
+                {signal.ask.petitions.map((petition) => (
+                  <li key={petition.url} className="flex items-baseline gap-3 text-sm">
+                    <a
+                      href={petition.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="min-w-0 flex-1 text-stone-800 underline decoration-stone-300 underline-offset-2 hover:text-emerald-800"
+                    >
+                      <span className="line-clamp-1">{petition.title}</span>
+                      <span className="text-xs text-stone-500 no-underline">{hostOf(petition.url)}</span>
+                    </a>
+                    <span className="shrink-0 text-right text-sm font-semibold tabular-nums text-stone-900">
+                      {petition.signatures !== null ? petition.signatures.toLocaleString() : "–"}
+                      <span className="block text-[10px] font-normal text-stone-500">
+                        {petition.signatures !== null ? "signatures" : "count not shown"}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-stone-600">
+                We didn&apos;t find a petition for {signal.ask.topic}
+                {signal.ask.area && ` in ${signal.ask.area}`}.
+              </p>
+            )}
+            <p className="mt-3 text-sm text-stone-600">
+              {signal.ask.petitions.length > 0 ? "None of these quite yours? " : ""}
+              <a
+                href="https://www.change.org/start-a-petition"
+                target="_blank"
+                rel="noreferrer"
+                className="font-medium text-emerald-800 underline underline-offset-2"
+              >
+                Start a petition
+              </a>{" "}
+              and paste in the draft we write for you below.
+            </p>
+
+            {signal.ask.cityInput.length > 0 && (
+              <>
+                <h3 className="mb-2 mt-5 text-xs font-medium uppercase tracking-wider text-stone-500">
+                  The city has asked for input
+                </h3>
+                <ul className="space-y-2">
+                  {signal.ask.cityInput.map((page) => (
+                    <li key={page.url} className="text-sm">
+                      <a
+                        href={page.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-stone-800 underline decoration-stone-300 underline-offset-2 hover:text-emerald-800"
+                      >
+                        <span className="line-clamp-1">{page.title}</span>
+                      </a>
+                      <span className="text-xs text-stone-500">
+                        {hostOf(page.url)}
+                        {shortDate(page.date) && ` · ${shortDate(page.date)}`} · check the page for
+                        whether comments are still open
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <p className="mt-3 text-xs text-stone-400">
+              Petitions and city pages found live with Tavily. Signature counts are read from the
+              petition page and may lag.
+            </p>
+          </div>
+        )}
 
         {signal.official && (
           <>
@@ -243,7 +324,7 @@ export function SignalPanel({ signal }: { signal: Signal }) {
           </>
         )}
 
-        {!signal.category && !signal.official && (
+        {!signal.category && !signal.official && !signal.ask && (
           <p className="text-sm text-stone-600">
             {signal.issueType === "business" || signal.issueType === "neighbor"
               ? "The city's open data doesn't count this kind of complaint, so this is based on recent news and neighborhood posts only."

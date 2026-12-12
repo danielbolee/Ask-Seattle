@@ -69,6 +69,11 @@ Attorney General consumer complaints and King County restaurant inspections for 
 "Me too" count kept by this app (`src/lib/tally.ts`, `POST /api/tally`), which stores only the
 kind of issue: no location, name or text.
 
+Asks (requests for something new, such as a crosswalk or more courts) have no central data, so
+`src/lib/asks.ts` searches petition sites with Tavily, reads signature counts from the petition
+pages with Tavily Extract, looks for city pages asking for input, and counts "I want this too"
+per ask and neighborhood.
+
 Beyond government sites, the search also covers a few established bodies for business and neighbor
 disputes (state Attorney General consumer protection, Labor & Industries, FTC, CFPB, the Dispute
 Resolution Center of King County, WashingtonLawHelp, BBB). The list is in `src/lib/tavily.ts`.

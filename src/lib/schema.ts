@@ -26,7 +26,7 @@ export const CITY_CATEGORIES = [
 ] as const;
 
 // What kind of issue this is. Drives wording and whether it can go on the public map.
-export const ISSUE_TYPES = ["public", "business", "neighbor", "other"] as const;
+export const ISSUE_TYPES = ["public", "business", "neighbor", "ask", "other"] as const;
 export type IssueType = (typeof ISSUE_TYPES)[number];
 
 // Step 1: a fast model turns the resident's words into English search queries.
@@ -79,7 +79,7 @@ export const PlanSchema = z.object({
     .describe("Two short English web search queries to find who has authority over this issue in Seattle or Washington State and how to file a complaint or get help"),
   issue_type: z
     .enum(ISSUE_TYPES)
-    .describe("public: streets, utilities, parks, transit, public spaces. business: a complaint about a company, landlord, contractor, employer or other business. neighbor: a dispute with or concern about a private individual or household. other: anything else."),
+    .describe("ask: the resident wants something new or changed rather than something broken fixed (more courts, a new crosswalk, a bus route, a policy change). public: something existing is broken, unsafe or dirty in streets, utilities, parks, transit, public spaces. business: a complaint about a company, landlord, contractor, employer or other business. neighbor: a dispute with or concern about a private individual or household. other: anything else."),
   possible_emergency: z
     .boolean()
     .describe("True if this could be an immediate danger to life or safety"),
@@ -95,6 +95,12 @@ export const PlanSchema = z.object({
   neighbor_topic: z
     .enum([...NEIGHBOR_TOPICS, "none"])
     .describe("For neighbor issues, the closest topic. 'none' for other issue types or if nothing fits."),
+  ask_topic: z
+    .string()
+    .describe("For asks only: the thing wanted, as a short lowercase plural noun phrase with no verbs or words like 'more' or 'new', e.g. 'basketball courts', 'crosswalks', 'protected bike lanes', 'public restrooms'. Empty for other issue types."),
+  ask_area: z
+    .string()
+    .describe("For asks only: the Seattle neighborhood it concerns, by its common full name, e.g. 'South Lake Union', 'Capitol Hill', 'Ballard'. 'Seattle' if citywide or unknown. Empty for other issue types."),
   topic_query: z
     .string()
     .describe("A 3-6 word English phrase naming the specific complaint, for finding local news and public posts from other people with the same problem, e.g. 'Seattle potholes', 'Seattle neighbor barking dog complaint', 'Seattle contractor took deposit scam'. Describe the problem itself, not the agency that handles it."),
@@ -164,6 +170,14 @@ export type OfficialData = {
   source: string;
 };
 
+// Evidence that other people want the same new thing.
+export type AskData = {
+  topic: string;
+  area: string;
+  petitions: { title: string; url: string; signatures: number | null }[];
+  cityInput: { title: string; url: string; date?: string }[];
+};
+
 // People using this app who said the same kind of issue is happening to them.
 export type Tally = { key: string; label: string; count30: number };
 export type Signal = {
@@ -179,6 +193,7 @@ export type Signal = {
   weekly: { weekStart: string; count: number }[];
   mentions: Mention[];
   official: OfficialData | null;
+  ask: AskData | null;
   tally: Tally | null;
 };
 

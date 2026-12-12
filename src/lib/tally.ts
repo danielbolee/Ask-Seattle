@@ -21,9 +21,19 @@ const KNOWN_LABELS = new Set<string>([
   "other",
 ]);
 
-/** Keys look like "business:Contractors" or "neighbor:Noise". */
+// Asks are counted per thing and neighborhood: "ask:basketball courts @ south lake union".
+const ASK_KEY = /^ask:[a-z0-9][a-z0-9 &'-]{1,59} @ [a-z0-9][a-z0-9 .'-]{1,39}$/;
+
+export function askKey(topic: string, area: string): string | null {
+  const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9 &'.-]+/g, " ").replace(/\s+/g, " ").trim();
+  const key = `ask:${norm(topic)} @ ${norm(area || "seattle")}`;
+  return ASK_KEY.test(key) ? key : null;
+}
+
+/** Keys look like "business:Contractors", "neighbor:Noise" or an ask key. */
 export function isTallyKey(v: unknown): v is string {
   if (typeof v !== "string") return false;
+  if (v.startsWith("ask:")) return ASK_KEY.test(v);
   const i = v.indexOf(":");
   if (i < 0) return false;
   return (

@@ -5,8 +5,9 @@
 import { COMMUNITY_DOMAINS, REVIEW_DOMAINS, SOCIAL_DOMAINS, tavilySearch, type TavilyResult } from "./tavily";
 import { businessComplaints } from "./official";
 import { getDb } from "./db";
-import { countTally } from "./tally";
-import type { IssueType, Mention, OfficialData, Signal, Tally } from "./schema";
+import { askKey, countTally } from "./tally";
+import { findAskSignal } from "./asks";
+import type { AskData, IssueType, Mention, OfficialData, Signal, Tally } from "./schema";
 
 const CITY_DATA = "https://data.seattle.gov/resource/5ngg-rpne.json";
 const GEOCODER =
@@ -166,7 +167,39 @@ function summarize(
   mentions: Mention[],
   official: OfficialData | null,
   category: string | null,
+  ask: AskData | null,
+  tallyCount: number,
 ): Pick<Signal, "level" | "headline"> {
+  // Asks: petitions and this site's own count are the only real measures.
+  if (ask) {
+    const signed = ask.petitions.filter((p) => p.signatures !== null);
+    const top = signed.sort((a, b) => (b.signatures ?? 0) - (a.signatures ?? 0))[0];
+    if (top?.signatures) {
+      return {
+        level: top.signatures >= 100 ? "widespread" : "some",
+        headline: `You're not the only one asking. A related petition has ${top.signatures.toLocaleString()} signatures.`,
+      };
+    }
+    if (ask.petitions.length > 0) {
+      return {
+        level: "some",
+        headline: `Others are asking too. We found ${ask.petitions.length} related ${ask.petitions.length === 1 ? "petition" : "petitions"}.`,
+      };
+    }
+    if (tallyCount > 0) {
+      return {
+        level: "some",
+        headline: `${tallyCount} ${tallyCount === 1 ? "person" : "people"} on this site asked for this in the last 30 days.`,
+      };
+    }
+    if (ask.cityInput.length > 0) {
+      return { level: "some", headline: "No petition yet, but the city has asked residents about this." };
+    }
+    return {
+      level: "first",
+      headline: "No one has organized around this yet. You could be the first.",
+    };
+  }
   // Name the city category in the headline so the count can't be read as something narrower.
   const kind = category ? `“${category}”` : "similar";
   const near = nearby?.count ?? 0;
@@ -248,16 +281,20 @@ export async function buildSignal(input: {
   businessCategory: string | null;
   businessName: string;
   neighborTopic: string | null;
+  askTopic: string;
+  askArea: string;
 }): Promise<Signal> {
   const { issueType, category, mapQuery, topicQuery, businessCategory, businessName } = input;
 
-  const [center, trend, mentions, official] = await Promise.all([
+  const isAsk = issueType === "ask" && input.askTopic.trim().length > 1;
+  const [center, trend, mentions, official, ask] = await Promise.all([
     geocode(mapQuery).catch(() => null),
     category ? citywideTrend(category).catch(() => null) : null,
     findMentions(topicQuery, issueType, businessName),
     issueType === "business"
       ? businessComplaints(businessCategory, businessName).catch(() => null)
       : null,
+    isAsk ? findAskSignal(input.askTopic.trim(), input.askArea.trim()).catch(() => null) : null,
   ]);
 
   // Reports from people using this app, keyed by kind of issue only (no location or text).
@@ -268,8 +305,10 @@ export async function buildSignal(input: {
     "other";
   let tally: Tally | null = null;
   try {
-    const key = `${issueType}:${label}`;
-    tally = { key, label, count30: countTally(getDb(), key) };
+    const ak = isAsk ? askKey(input.askTopic, input.askArea) : null;
+    const key = ak ?? `${issueType === "ask" ? "other" : issueType}:${label}`;
+    const shown = ak ? [input.askTopic.trim(), input.askArea.trim()].filter(Boolean).join(", ") : label;
+    tally = { key, label: shown, count30: countTally(getDb(), key) };
   } catch {
     tally = null;
   }
@@ -281,7 +320,7 @@ export async function buildSignal(input: {
   const citywide30 = trend?.citywide30 ?? null;
 
   return {
-    ...summarize(nearby, citywide30, mentions, official, category),
+    ...summarize(nearby, citywide30, mentions, official, category, ask, tally?.count30 ?? 0),
     issueType,
     category,
     center,
@@ -292,6 +331,7 @@ export async function buildSignal(input: {
     weekly: trend?.weekly ?? [],
     mentions,
     official,
+    ask,
     tally,
   };
 }
