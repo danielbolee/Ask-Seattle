@@ -4,7 +4,8 @@
 // via next/dynamic with ssr: false (see MapShell).
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import { MapContainer, Marker, Popup, TileLayer, ZoomControl } from "react-leaflet";
+import { useEffect } from "react";
+import { MapContainer, Marker, Popup, TileLayer, ZoomControl, useMap } from "react-leaflet";
 import { CATEGORY_STYLE, relativeAge } from "@/lib/categoryStyle";
 import { CATEGORIES, type Category, type Report } from "@/lib/report";
 import { isHttpUrl } from "@/lib/validate";
@@ -32,7 +33,7 @@ function ReportPopup({ report, now }: { report: Report; now: Date }) {
   const style = CATEGORY_STYLE[report.category];
   const to = report.reportedTo;
   return (
-    <article className="popup">
+    <article className="popup" style={{ borderLeftColor: style.color }}>
       <p className="popup-category">
         <span className="swatch" style={{ background: style.color }} aria-hidden="true" />
         {style.label}
@@ -63,15 +64,44 @@ function ReportPopup({ report, now }: { report: Report; now: Date }) {
   );
 }
 
+/** Pins shrink when zoomed out so dense neighborhoods don't turn into one blob. */
+const SMALL_PIN_BELOW_ZOOM = 13;
+
+function PinScale() {
+  const map = useMap();
+  useEffect(() => {
+    const apply = () => map.getContainer().classList.toggle("pins-small", map.getZoom() < SMALL_PIN_BELOW_ZOOM);
+    apply();
+    map.on("zoomend", apply);
+    return () => {
+      map.off("zoomend", apply);
+    };
+  }, [map]);
+  return null;
+}
+
+function setOpen(e: L.LeafletEvent, open: boolean) {
+  const el = (e.target as L.Marker).getElement();
+  el?.classList.toggle("is-open", open);
+}
+
 export default function ReportsMap({ reports, now }: { reports: Report[]; now: Date }) {
   // Client-only module, so window is available. Desktop: panel on the left; mobile: bottom sheet.
   const wide = window.matchMedia("(min-width: 641px)").matches;
   const padding: { paddingTopLeft: L.PointExpression; paddingBottomRight: L.PointExpression } = wide
     ? { paddingTopLeft: [380, 20], paddingBottomRight: [20, 20] }
-    : { paddingTopLeft: [10, 10], paddingBottomRight: [10, Math.round(window.innerHeight * 0.46)] };
+    : { paddingTopLeft: [10, 10], paddingBottomRight: [10, 150] }; // collapsed sheet height
   return (
-    <MapContainer bounds={SEATTLE_VIEW} boundsOptions={padding} minZoom={10} zoomSnap={0.25} className="map" zoomControl={false}>
+    <MapContainer
+      bounds={SEATTLE_VIEW}
+      boundsOptions={padding}
+      minZoom={10}
+      zoomSnap={0.25}
+      className="map"
+      zoomControl={false}
+    >
       <ZoomControl position="topright" />
+      <PinScale />
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -83,6 +113,7 @@ export default function ReportsMap({ reports, now }: { reports: Report[]; now: D
           icon={ICONS[r.category]}
           title={`${CATEGORY_STYLE[r.category].label}: ${r.title}`}
           alt={`${CATEGORY_STYLE[r.category].label}: ${r.title}`}
+          eventHandlers={{ popupopen: (e) => setOpen(e, true), popupclose: (e) => setOpen(e, false) }}
         >
           <Popup>
             <ReportPopup report={r} now={now} />

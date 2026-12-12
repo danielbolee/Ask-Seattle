@@ -3,39 +3,64 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { CATEGORY_STYLE } from "@/lib/categoryStyle";
+import { reportsSignature } from "@/lib/feed";
 import { CATEGORIES, type Category, type Report } from "@/lib/report";
 
 const ReportsMap = dynamic(() => import("./ReportsMap"), {
   ssr: false,
-  loading: () => <div className="map map-loading">Loading map…</div>,
+  loading: () => (
+    <div className="map map-loading" role="status">
+      <span className="visually-hidden">Loading map</span>
+    </div>
+  ),
 });
 
 const POLL_MS = 5_000;
 
 type Feed = { reports: Report[]; fetchedAt: Date; error: boolean };
 
-/** Polls GET /api/reports so reports submitted from the chat appear without a reload. */
+/**
+ * Polls GET /api/reports so reports submitted from the chat appear without a reload.
+ * Each poll is scheduled after the previous one finishes (no overlap), polling pauses
+ * while the tab is hidden, and unchanged results don't trigger a re-render.
+ */
 function useReports(): Feed | null {
   const [feed, setFeed] = useState<Feed | null>(null);
   useEffect(() => {
     const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let lastSignature: string | undefined;
+
     const load = async () => {
+      clearTimeout(timer);
       try {
         const res = await fetch("/api/reports", { cache: "no-store", signal: controller.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const reports = (await res.json()) as Report[];
-        setFeed({ reports, fetchedAt: new Date(), error: false });
+        const signature = reportsSignature(reports);
+        const unchanged = signature === lastSignature;
+        lastSignature = signature;
+        // Compare outside the updater: React may run updaters later, after lastSignature moves on.
+        setFeed((prev) => (prev && !prev.error && unchanged ? prev : { reports, fetchedAt: new Date(), error: false }));
       } catch (err) {
         if (controller.signal.aborted) return;
         console.error("Failed to load reports", err);
         setFeed((prev) => ({ reports: prev?.reports ?? [], fetchedAt: prev?.fetchedAt ?? new Date(), error: true }));
       }
+      if (!controller.signal.aborted && !document.hidden) timer = setTimeout(() => void load(), POLL_MS);
     };
+
+    const onVisibility = () => {
+      if (!document.hidden) void load();
+      else clearTimeout(timer);
+    };
+
     void load();
-    const id = setInterval(() => void load(), POLL_MS);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       controller.abort();
-      clearInterval(id);
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
   return feed;
@@ -44,6 +69,7 @@ function useReports(): Feed | null {
 export default function MapShell() {
   const feed = useReports();
   const [hidden, setHidden] = useState<ReadonlySet<Category>>(new Set());
+  const [sheetOpen, setSheetOpen] = useState(false); // mobile bottom sheet only
 
   const all = useMemo(() => feed?.reports ?? [], [feed]);
   const visible = useMemo(() => all.filter((r) => !hidden.has(r.category)), [all, hidden]);
@@ -73,13 +99,28 @@ export default function MapShell() {
     <main className="shell">
       <ReportsMap reports={visible} now={feed?.fetchedAt ?? new Date(0)} />
 
-      <aside className="panel" aria-label="Reports and filters">
-        <header>
+      <aside className="panel" data-open={sheetOpen} aria-label="Reports and filters">
+        <div className="panel-head">
           <h1 className="sign">
             <span className="sign-text">Who do I tell?</span>
           </h1>
-          <p className="lede">Problems Seattle residents have reported, and who they told.</p>
-        </header>
+          <button
+            type="button"
+            className="sheet-toggle"
+            aria-expanded={sheetOpen}
+            aria-controls="panel-body"
+            onClick={() => setSheetOpen((o) => !o)}
+          >
+            {sheetOpen ? "Hide filters" : "Filters"}
+            {hidden.size > 0 && (
+              <span className="sheet-toggle-badge">
+                {CATEGORIES.length - hidden.size}
+                <span className="visually-hidden"> of {CATEGORIES.length} categories shown</span>
+              </span>
+            )}
+          </button>
+        </div>
+        <p className="lede">Problems Seattle residents have reported, and who they told.</p>
 
         <p className="summary" role="status">
           {summary}
@@ -90,38 +131,44 @@ export default function MapShell() {
           </p>
         )}
 
-        <fieldset className="filters">
-          <legend>Show on map</legend>
-          <ul>
-            {CATEGORIES.map((c) => {
-              const on = !hidden.has(c);
-              return (
-                <li key={c}>
-                  <button type="button" className="chip" aria-pressed={on} onClick={() => toggle(c)}>
-                    <span className="swatch" style={{ background: CATEGORY_STYLE[c].color }} aria-hidden="true" />
-                    <span className="chip-label">{CATEGORY_STYLE[c].label}</span>
-                    <span className="chip-count">{counts[c]}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {hidden.size > 0 && (
-            <button type="button" className="reset" onClick={() => setHidden(new Set())}>
-              Show all categories
-            </button>
-          )}
-        </fieldset>
+        <div className="collapsible" id="panel-body">
+          <div className="collapsible-inner">
+            <fieldset className="filters">
+              <legend>Show on map</legend>
+              <ul>
+                {CATEGORIES.map((c) => (
+                  <li key={c}>
+                    <button
+                      type="button"
+                      className="chip"
+                      aria-pressed={!hidden.has(c)}
+                      onClick={() => toggle(c)}
+                    >
+                      <span className="swatch" style={{ background: CATEGORY_STYLE[c].color }} aria-hidden="true" />
+                      <span className="chip-label">{CATEGORY_STYLE[c].label}</span>
+                      <span className="chip-count">{counts[c]}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {hidden.size > 0 && (
+                <button type="button" className="reset" onClick={() => setHidden(new Set())}>
+                  Show all categories
+                </button>
+              )}
+            </fieldset>
 
-        {feed !== null && visible.length === 0 && (
-          <p className="empty">
-            {all.length === 0
-              ? "No reports yet. Reports appear here as soon as someone submits one."
-              : "No reports match these filters. Turn a category back on to see its reports."}
-          </p>
-        )}
+            {feed !== null && !feed.error && visible.length === 0 && (
+              <p className="empty">
+                {all.length === 0
+                  ? "No reports yet. Reports appear here as soon as someone submits one."
+                  : "No reports match these filters. Turn a category back on to see its reports."}
+              </p>
+            )}
 
-        {hasDemo && <p className="demo-note">Includes demo reports so the map isn’t empty during the preview.</p>}
+            {hasDemo && <p className="demo-note">Includes demo reports so the map isn’t empty during the preview.</p>}
+          </div>
+        </div>
       </aside>
     </main>
   );
