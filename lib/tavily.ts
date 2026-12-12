@@ -9,14 +9,38 @@ export const OFFICIAL_DOMAINS = [
   "wa.gov",
 ];
 
+// Neighborhood blogs and forums where residents talk about local problems.
+// Reddit is not listed: Tavily returned no results for reddit.com when tested.
+export const COMMUNITY_DOMAINS = [
+  "westseattleblog.com",
+  "capitolhillseattle.com",
+  "myballard.com",
+  "southseattleemerald.org",
+  "theurbanist.org",
+  "seattlebikeblog.com",
+  "wallyhood.org",
+  "queenannenews.com",
+];
+
 export type TavilyResult = {
   title: string;
   url: string;
   content: string;
   score: number;
+  published_date?: string;
 };
 
-export async function tavilySearch(query: string): Promise<TavilyResult[]> {
+export type TavilyOptions = {
+  include_domains?: string[];
+  topic?: "general" | "news";
+  time_range?: "day" | "week" | "month" | "year";
+  max_results?: number;
+};
+
+export async function tavilySearch(
+  query: string,
+  options: TavilyOptions = { include_domains: OFFICIAL_DOMAINS },
+): Promise<TavilyResult[]> {
   const apiKey = process.env.TAVILY_API_KEY;
   if (!apiKey) throw new Error("TAVILY_API_KEY is not set");
 
@@ -30,7 +54,7 @@ export async function tavilySearch(query: string): Promise<TavilyResult[]> {
       query,
       search_depth: "basic",
       max_results: 5,
-      include_domains: OFFICIAL_DOMAINS,
+      ...options,
     }),
   });
 

@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Answer, Source, StreamEvent } from "@/lib/schema";
+import type { Answer, Signal, Source, StreamEvent } from "@/lib/schema";
+import { SignalPanel } from "./signal-panel";
 
 const EXAMPLES = [
   {
@@ -35,10 +36,13 @@ function hostOf(url: string) {
   }
 }
 
-function channelHref(type: string, value: string) {
+// Falls back to the source page when the value is a name (e.g. an app) and not a link.
+function channelHref(type: string, value: string, sourceUrl?: string) {
   if (type === "phone") return `tel:${value.replace(/[^\d+]/g, "")}`;
   if (type === "email") return `mailto:${value}`;
-  return value.startsWith("http") ? value : `https://${value}`;
+  if (/^https?:\/\//.test(value)) return value;
+  if (/^[\w.-]+\.[a-z]{2,}(\/\S*)?$/i.test(value)) return `https://${value}`;
+  return sourceUrl ?? "#";
 }
 
 export default function Home() {
@@ -49,6 +53,7 @@ export default function Home() {
   const [queries, setQueries] = useState<string[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
   const [result, setResult] = useState<Answer | null>(null);
+  const [signal, setSignal] = useState<Signal | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [retrievedOn, setRetrievedOn] = useState("");
@@ -63,6 +68,7 @@ export default function Home() {
     setQueries([]);
     setSources([]);
     setResult(null);
+    setSignal(null);
     setError("");
     setCopied(false);
 
@@ -92,6 +98,7 @@ export default function Home() {
           if (event.type === "step") setSteps((s) => [...s, event.text]);
           else if (event.type === "queries") setQueries(event.queries);
           else if (event.type === "sources") setSources(event.sources);
+          else if (event.type === "signal") setSignal(event.signal);
           else if (event.type === "result") setResult(event.result);
           else if (event.type === "error") setError(event.message);
         }
@@ -129,8 +136,8 @@ export default function Home() {
           Who do I tell?
         </h1>
         <p className="mt-3 text-lg text-stone-600">
-          Describe what&apos;s wrong. We search official sites live, find who handles it, and
-          write the report for you.
+          Describe what&apos;s wrong. See if others are reporting it too, find who handles it,
+          and get your report written for you.
         </p>
       </header>
 
@@ -228,6 +235,8 @@ export default function Home() {
         </section>
       )}
 
+      {signal && <SignalPanel signal={signal} />}
+
       {result && (
         <section className="mt-6 overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
           {result.emergency && (
@@ -257,7 +266,7 @@ export default function Home() {
                 {result.channels.map((c, i) => (
                   <a
                     key={i}
-                    href={channelHref(c.type, c.value)}
+                    href={channelHref(c.type, c.value, sources.find((s) => s.n === c.source)?.url)}
                     target={c.type === "web" || c.type === "app" ? "_blank" : undefined}
                     rel="noreferrer"
                     className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2.5 text-sm font-medium transition ${

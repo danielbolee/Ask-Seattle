@@ -1,12 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { tavilySearch, type TavilyResult } from "@/lib/tavily";
+import { buildSignal } from "@/lib/signal";
 import { AnswerSchema, PlanSchema, type Source, type StreamEvent } from "@/lib/schema";
 
 export const maxDuration = 60;
 
 const PLAN_SYSTEM = `You help Seattle residents report problems to local government.
-Given a resident's description (in any language) and an optional location, write two short English web search queries that will find (1) which Seattle-area agency handles this kind of problem and (2) the current official way to report it. Include "Seattle" in each query. If the location suggests a state highway, county road, or transit property, reflect that in a query.`;
+Given a resident's description (in any language) and an optional location, write two short English web search queries that will find (1) which Seattle-area agency handles this kind of problem and (2) the current official way to report it. Include "Seattle" in each query. If the location suggests a state highway, county road, or transit property, reflect that in a query. Also pick the closest city service category, a short news topic phrase, and a geocoder-friendly version of the location.`;
 
 const ANSWER_SYSTEM = `You help Seattle residents work out who to tell about a problem and how.
 
@@ -68,6 +69,16 @@ export async function POST(req: Request) {
         }
         send({ type: "queries", queries });
 
+        // In parallel with the official-site search: who else is reporting this?
+        const category = plan && plan.city_category !== "none" ? plan.city_category : null;
+        const signalTask = buildSignal({
+          category,
+          mapQuery: plan?.map_query ?? "",
+          topicQuery: plan?.topic_query ?? "",
+        })
+          .then((signal) => send({ type: "signal", signal }))
+          .catch(() => {});
+
         // 2. Search official sites live with Tavily.
         send({ type: "step", text: "Searching official sites with Tavily" });
         const batches = await Promise.all(queries.map((q) => tavilySearch(q)));
@@ -106,6 +117,7 @@ export async function POST(req: Request) {
           throw new Error("Couldn't produce an answer for this request. Try rephrasing it.");
         }
         send({ type: "result", result: answerResponse.parsed_output });
+        await signalTask;
       } catch (error) {
         let message = "Something went wrong. Please try again.";
         if (error instanceof Anthropic.AuthenticationError) {

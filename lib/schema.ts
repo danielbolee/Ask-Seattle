@@ -1,5 +1,26 @@
 import { z } from "zod";
 
+// Categories used by Seattle's Find It, Fix It / Customer Service Requests open data.
+export const CITY_CATEGORIES = [
+  "Pothole",
+  "Streetlight Maintenance",
+  "Street Sign Maintenance",
+  "Traffic Signal Maintenance",
+  "Damaged Sidewalk",
+  "Clogged Storm Drain",
+  "Illegal Dumping / Needles",
+  "Graffiti",
+  "Public Litter and Recycling Cans",
+  "Unauthorized Encampment",
+  "Abandoned Vehicle/72hr Parking Ordinance",
+  "Scooter or Bike Share Issue",
+  "Overgrown Vegetation",
+  "Parks and Recreation Maintenance",
+  "Bicycle Facility Maintenance",
+  "Dead Animal",
+  "Nightlife Noise Complaint",
+] as const;
+
 // Step 1: a fast model turns the resident's words into English search queries.
 export const PlanSchema = z.object({
   queries: z
@@ -8,6 +29,15 @@ export const PlanSchema = z.object({
   possible_emergency: z
     .boolean()
     .describe("True if this could be an immediate danger to life or safety"),
+  city_category: z
+    .enum([...CITY_CATEGORIES, "none"])
+    .describe("The closest matching city service request category, or 'none' if nothing fits"),
+  topic_query: z
+    .string()
+    .describe("A 2-5 word English phrase for finding recent local news about this kind of problem, e.g. 'Seattle potholes' or 'Seattle power outage'"),
+  map_query: z
+    .string()
+    .describe("The location rewritten for a geocoder, e.g. 'Rainier Ave S & S Genesee St, Seattle, WA' (use '&' for intersections) or 'Cal Anderson Park, Seattle, WA'. Empty if no location was given."),
 });
 
 // Step 2: the answer, written only from the search results.
@@ -46,10 +76,26 @@ export type Answer = z.infer<typeof AnswerSchema>;
 
 export type Source = { n: number; title: string; url: string };
 
+// "Is it just me?": how widely this problem is being reported.
+export type Mention = { title: string; url: string; date?: string; kind: "news" | "community" };
+export type Signal = {
+  level: "widespread" | "some" | "first";
+  headline: string;
+  category: string | null;
+  center: { lat: number; lng: number; label: string } | null;
+  radiusMeters: number;
+  nearby: { count: number; open: number; capped: boolean } | null;
+  recentNearby: { address: string; date: string; status: string }[];
+  citywide30: number | null;
+  weekly: { weekStart: string; count: number }[];
+  mentions: Mention[];
+};
+
 // Events streamed from the API route to the page, one JSON object per line.
 export type StreamEvent =
   | { type: "step"; text: string }
   | { type: "queries"; queries: string[] }
   | { type: "sources"; sources: Source[] }
+  | { type: "signal"; signal: Signal }
   | { type: "result"; result: Answer }
   | { type: "error"; message: string };
