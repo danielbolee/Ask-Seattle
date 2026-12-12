@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { Answer, Signal, Source, StreamEvent } from "@/lib/schema";
+import { AddToMap } from "./add-to-map";
 import { SignalPanel } from "./signal-panel";
 
 const EXAMPLES = [
@@ -127,11 +129,15 @@ export default function Home() {
   const shownSources = result ? sources.filter((s) => used.has(s.n)) : sources;
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-12 sm:py-16">
+    <div className="min-h-dvh bg-[#faf8f4]">
+    <main className="mx-auto w-full max-w-2xl px-5 py-12 sm:py-16">
       <header className="mb-8">
-        <p className="mb-3 text-sm font-medium tracking-wide text-emerald-800">
-          Seattle · City Hall Decoded
-        </p>
+        <div className="mb-3 flex items-center justify-between text-sm font-medium tracking-wide text-emerald-800">
+          <span>Seattle · City Hall Decoded</span>
+          <Link href="/map" className="underline underline-offset-2 hover:text-emerald-950">
+            See the map of reports
+          </Link>
+        </div>
         <h1 className="text-4xl font-semibold tracking-tight text-stone-900 sm:text-5xl">
           Who do I tell?
         </h1>
@@ -306,6 +312,13 @@ export default function Home() {
             )}
           </div>
 
+          <div className="border-t border-stone-200 px-5 py-4 sm:px-6">
+            <p className="mb-2 text-xs font-medium uppercase tracking-wider text-stone-500">
+              Add your voice
+            </p>
+            <AddToMap problem={problem} result={result} signal={signal} sources={sources} />
+          </div>
+
           <div className="border-t border-stone-200 bg-stone-50 px-5 py-4 sm:px-6">
             <p className="mb-2 text-xs font-medium uppercase tracking-wider text-stone-500">
               Official sources · retrieved {retrievedOn}
@@ -337,5 +350,6 @@ export default function Home() {
         live with Tavily and summarized by Claude; check the source before you rely on it.
       </footer>
     </main>
+    </div>
   );
 }

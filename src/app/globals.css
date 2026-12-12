@@ -1,12 +1,397 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-public-sans);
   --font-mono: var(--font-geist-mono);
 }
 
+:root {
+  --ink: #1d2730; /* Puget Sound slate: body text */
+  --ink-soft: #4a5761; /* secondary text, 7:1 on panel */
+  --overcast: #f6f7f7; /* panel surface */
+  --rule: #d5dadd; /* hairlines, chip outlines */
+  --sign: #0e6b47; /* Seattle street-sign green: the one bold color */
+  --sign-ink: #ffffff;
+  --font: var(--font-public-sans), system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
 body {
-  background: #faf8f4;
-  color: #1c1917;
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font);
+  color: var(--ink);
+  background: #e9ecec;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--sign);
+  outline-offset: 2px;
+}
+
+/* ---------- layout ---------- */
+
+.shell {
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.map-loading {
+  display: grid;
+  place-items: center;
+  color: var(--ink-soft);
+}
+
+.panel {
+  position: absolute;
+  z-index: 1000; /* above Leaflet panes (max 700) */
+  top: 20px;
+  left: 20px;
+  width: 340px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 20px 20px 18px;
+  background: var(--overcast);
+  border-radius: 14px;
+  box-shadow:
+    0 1px 2px rgba(29, 39, 48, 0.12),
+    0 12px 32px rgba(29, 39, 48, 0.18);
+}
+
+/* ---------- the street sign ---------- */
+
+.sign {
+  display: inline-block;
+  margin: 0;
+  padding: 4px;
+  background: var(--sign);
+  border-radius: 7px;
+  box-shadow: 0 2px 0 #094a31;
+}
+
+.sign-text {
+  display: block;
+  padding: 8px 16px 9px;
+  border: 2px solid var(--sign-ink);
+  border-radius: 4px;
+  color: var(--sign-ink);
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.lede {
+  margin: 14px 0 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  max-width: 32ch;
+}
+
+.summary {
+  margin: 18px 0 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.error {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  color: #8a1c1c;
+}
+
+/* ---------- filters (double as the legend) ---------- */
+
+.filters {
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.filters legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.filters ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 0.925rem;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.chip:hover {
+  background: #eceff0;
+}
+
+.chip[aria-pressed="false"] {
+  color: var(--ink-soft);
+}
+
+.chip[aria-pressed="false"] .swatch {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 2px var(--rule);
+}
+
+.chip[aria-pressed="false"] .chip-label {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.chip-label {
+  flex: 1;
+}
+
+.chip-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.swatch {
+  flex: none;
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.reset {
+  margin-top: 8px;
+  padding: 0;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--sign);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.empty {
+  margin: 14px 0 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.demo-note {
+  margin: 16px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+/* ---------- pins ---------- */
+
+.pin {
+  background: none;
+  border: 0;
+}
+
+.pin-dot {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--pin);
+  border: 3px solid #fff;
+  box-shadow: 0 1px 3px rgba(29, 39, 48, 0.45);
+  transition: transform 120ms ease-out;
+}
+
+.pin:hover .pin-dot,
+.pin:focus-visible .pin-dot {
+  transform: scale(1.2);
+}
+
+.pin:focus-visible {
+  outline: none;
+}
+
+.pin:focus-visible .pin-dot {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Quiet the OSM basemap so the report pins carry the color. */
+.leaflet-tile-pane {
+  filter: grayscale(0.9) brightness(1.04) contrast(0.92);
+}
+
+/* ---------- popup ---------- */
+
+.leaflet-container {
+  font-family: var(--font);
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 10px;
+}
+
+.leaflet-popup-content {
+  margin: 14px 16px;
+  width: 260px;
+}
+
+/* Beat leaflet.css's `.leaflet-popup-content p { margin: 17px 0 }`. */
+.leaflet-popup-content .popup p {
+  margin-bottom: 0;
+}
+
+.leaflet-popup-content .popup .popup-category {
+  margin-top: 0;
+}
+
+.popup-category {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.popup-title {
+  margin: 6px 0 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.popup .popup-description {
+  margin-top: 6px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.popup .popup-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 8px;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.popup .popup-told {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.popup .popup-told a {
+  color: var(--sign);
+}
+
+.popup .popup-untold {
+  font-weight: 600;
+  color: #8a1c1c;
+}
+
+.popup .demo-badge {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: #e6e9ea;
+  border-radius: 999px;
+}
+
+/* ---------- mobile: panel becomes a bottom sheet ---------- */
+
+@media (max-width: 640px) {
+  .panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: 46dvh;
+    padding: 16px 16px 14px;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .sign-text {
+    font-size: 1.35rem;
+    padding: 6px 12px 7px;
+  }
+
+  .lede {
+    margin-top: 10px;
+    font-size: 0.875rem;
+  }
+
+  .summary {
+    margin-top: 12px;
+  }
+
+  .filters ul {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .chip {
+    width: auto;
+    white-space: nowrap;
+    border-color: var(--rule);
+    border-radius: 999px;
+    padding: 6px 12px;
+  }
+
+  .chip-label {
+    flex: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-dot {
+    transition: none;
+  }
 }

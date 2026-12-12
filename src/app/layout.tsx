@@ -1,29 +1,29 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, Public_Sans } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Public Sans: the US government's open-source typeface (USWDS). Civic, plain-spoken, legible.
+const publicSans = Public_Sans({
+  variable: "--font-public-sans",
   subsets: ["latin"],
 });
 
+// Used for the search queries shown while the app works.
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "Who do I tell? · Seattle",
-  description: "Describe a problem in Seattle. Find who handles it and get a ready-to-send report.",
+  title: "Who do I tell? Seattle",
+  description:
+    "Describe a problem in Seattle. See if others are reporting it, find who handles it, and get your report written.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" className={`${publicSans.variable} ${geistMono.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }
