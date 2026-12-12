@@ -10,6 +10,8 @@ map, shows who it was reported to, and drafts the message to the right contact.
   issue) in any language, see whether others are reporting it
   ("Is it just me?"), find who handles it, get a drafted report, and add it to the map.
 - `/map` is the shared map of reports.
+- `/planting-strip` looks up Seattle sidewalk/frontage records and screens a resident-confirmed
+  onsite planting-strip width against SDOT's 6-foot raised-bed minimum. It does not approve a bed.
 
 ## Setup
 
@@ -66,6 +68,31 @@ one side's word.
 Beyond government sites, the search also covers a few established bodies for business and neighbor
 disputes (state Attorney General consumer protection, Labor & Industries, FTC, CFPB, the Dispute
 Resolution Center of King County, WashingtonLawHelp, BBB). The list is in `src/lib/tavily.ts`.
+
+## Planting-strip width screening
+
+`GET /api/planting-strip?address=...` returns precise Seattle address/intersection candidates
+for explicit confirmation. `GET /api/planting-strip?lat=...&lng=...` queries public
+[Seattle Sidewalks](https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest/services/Sidewalks_CDL/FeatureServer/0)
+records within 70 meters (up to 60; truncation is disclosed). Residents choose and confirm the exact
+frontage/side of street; a missing or ambiguous record is not silently matched to the nearest line.
+The map also supports choosing a lookup point and manually identifying the frontage when data is missing.
+
+The official layer metadata and
+[city dictionary](https://data.seattle.gov/api/assets/05B912CC-7D54-4CF7-A4CC-81D7F66B673C?download=true)
+do **not** establish `FILLERWID` units, special/unknown values, or precise measurement endpoints.
+Geometry units (`esriFeet`) do not establish attribute units. Raw inventory values, including zero,
+are never converted or used for eligibility. Variable sidewalk widths are not treated as minimum
+planting-strip widths; polyline geometry is not used to calculate garden width or clear bed length.
+
+Until semantics are verified, only a positive, explicitly confirmed onsite strip measurement at a
+confirmed frontage with both sidewalk and curb produces a preliminary result: below 6 feet does not
+meet the minimum; 6 feet or more is potentially width-eligible, never city approval. Unknowns stay
+measurement-required. The page links to
+[current SDOT guidance](https://www.seattle.gov/transportation/permits-and-services/permits/planting-in-the-right-of-way)
+and lists the other setbacks, access, roots, utilities, permit, and 811 requirements.
+Lookup failures are visible and do not prevent manual onsite screening. No API keys are needed;
+locations go to ArcGIS and are not saved to the reports database.
 
 ## Decisions
 
