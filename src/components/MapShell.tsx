@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CATEGORY_STYLE } from "@/lib/categoryStyle";
 import { reportsSignature } from "@/lib/feed";
 import { CATEGORIES, type Category, type Report } from "@/lib/report";
+import { CATEGORY_ICON } from "./categoryIcons";
 
 const ReportsMap = dynamic(() => import("./ReportsMap"), {
   ssr: false,
@@ -121,16 +122,16 @@ export default function MapShell() {
             )}
           </button>
         </div>
-        <p className="lede">Problems Seattle residents have reported, and who they told.</p>
-        <p className="lede">
-          <Link href="/" className="reset">
+        <p className="lede">Problems reported around downtown Seattle, and who they were told to.</p>
+
+        <div className="summary-row">
+          <p className="summary" role="status">
+            {summary}
+          </p>
+          <Link href="/" className="cta">
             Report a problem
           </Link>
-        </p>
-
-        <p className="summary" role="status">
-          {summary}
-        </p>
+        </div>
         {feed?.error && (
           <p className="error" role="alert">
             Can’t reach the reports server. Trying again every 5 seconds.
@@ -142,7 +143,9 @@ export default function MapShell() {
             <fieldset className="filters">
               <legend>Show on map</legend>
               <ul>
-                {CATEGORIES.map((c) => (
+                {CATEGORIES.map((c) => {
+                  const Icon = CATEGORY_ICON[c];
+                  return (
                   <li key={c}>
                     <button
                       type="button"
@@ -150,12 +153,15 @@ export default function MapShell() {
                       aria-pressed={!hidden.has(c)}
                       onClick={() => toggle(c)}
                     >
-                      <span className="swatch" style={{ background: CATEGORY_STYLE[c].color }} aria-hidden="true" />
+                      <span className="swatch" style={{ background: CATEGORY_STYLE[c].color }} aria-hidden="true">
+                        <Icon size={12} strokeWidth={2.5} />
+                      </span>
                       <span className="chip-label">{CATEGORY_STYLE[c].label}</span>
                       <span className="chip-count">{counts[c]}</span>
                     </button>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
               {hidden.size > 0 && (
                 <button type="button" className="reset" onClick={() => setHidden(new Set())}>
