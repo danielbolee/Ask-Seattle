@@ -78,6 +78,12 @@ export async function tavilySearch(
   return data.results ?? [];
 }
 
+// Public posts in local groups, the closest open substitute for Reddit (which blocks search).
+export const SOCIAL_DOMAINS = ["facebook.com"];
+
+// Review and complaint pages about businesses.
+export const REVIEW_DOMAINS = ["yelp.com", "bbb.org", "angi.com", "trustpilot.com"];
+
 // Tavily Extract: reads whole pages (as markdown, links included) instead of search snippets.
 // Docs: https://docs.tavily.com/documentation/api-reference/endpoint/extract
 // Returns url → page content. Pages that fail to extract are left out, not thrown.

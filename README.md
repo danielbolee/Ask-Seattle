@@ -63,6 +63,12 @@ The page then offers to save the report through `POST /api/reports`, so it appea
 Neighbor issues are never saved to the public map, to avoid pinning a private person's address on
 one side's word.
 
+The "Is it just me?" panel draws on four sources: the city's service request data, Washington
+Attorney General consumer complaints and King County restaurant inspections for business issues
+(`src/lib/official.ts`), public posts and review pages found with Tavily, and an anonymous
+"Me too" count kept by this app (`src/lib/tally.ts`, `POST /api/tally`), which stores only the
+kind of issue: no location, name or text.
+
 Beyond government sites, the search also covers a few established bodies for business and neighbor
 disputes (state Attorney General consumer protection, Labor & Industries, FTC, CFPB, the Dispute
 Resolution Center of King County, WashingtonLawHelp, BBB). The list is in `src/lib/tavily.ts`.
