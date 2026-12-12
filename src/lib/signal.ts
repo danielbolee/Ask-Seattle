@@ -2,8 +2,11 @@
 // Combines Seattle's open Customer Service Requests data (the Find It, Fix It feed)
 // with recent local news and neighborhood blog posts found through Tavily.
 
-import { COMMUNITY_DOMAINS, tavilySearch, type TavilyResult } from "./tavily";
-import type { IssueType, Mention, Signal } from "./schema";
+import { COMMUNITY_DOMAINS, REVIEW_DOMAINS, SOCIAL_DOMAINS, tavilySearch, type TavilyResult } from "./tavily";
+import { businessComplaints } from "./official";
+import { getDb } from "./db";
+import { countTally } from "./tally";
+import type { IssueType, Mention, OfficialData, Signal, Tally } from "./schema";
 
 const CITY_DATA = "https://data.seattle.gov/resource/5ngg-rpne.json";
 const GEOCODER =
@@ -108,9 +111,13 @@ function isHomepage(url: string): boolean {
   }
 }
 
-async function findMentions(topicQuery: string): Promise<Mention[]> {
+async function findMentions(
+  topicQuery: string,
+  issueType: IssueType,
+  businessName: string,
+): Promise<Mention[]> {
   if (!topicQuery.trim()) return [];
-  const [news, community] = await Promise.all([
+  const [news, community, social, reviews] = await Promise.all([
     tavilySearch(topicQuery, { topic: "news", time_range: "month", max_results: 4 }).catch(
       () => [],
     ),
@@ -119,12 +126,28 @@ async function findMentions(topicQuery: string): Promise<Mention[]> {
       time_range: "year",
       max_results: 3,
     }).catch(() => []),
+    // Public posts in neighborhood groups. Searched by topic only, never by the resident's address.
+    tavilySearch(topicQuery, { include_domains: SOCIAL_DOMAINS, max_results: 3 }).catch(() => []),
+    // Review and complaint pages, only for a business the resident named. Without a name the
+    // search returns unrelated local businesses, which would wrongly imply complaints about them.
+    issueType === "business" && businessName.trim().length >= 3
+      ? tavilySearch(`${businessName} Seattle complaints reviews`, {
+          include_domains: REVIEW_DOMAINS,
+          max_results: 3,
+        }).catch(() => [])
+      : [],
   ]);
+  // Tavily scores each result 0-1 for relevance. Below these, results were off-topic in testing.
+  const relevant = (results: TavilyResult[], min: number) => results.filter((r) => r.score >= min);
+  // Only actual posts count as "public posts": not pages, profiles or Facebook's answer pages.
+  const isPost = (r: TavilyResult) => /\/(posts|videos)\//.test(r.url);
   const seen = new Set<string>();
   const mentions: Mention[] = [];
   for (const m of [
-    ...news.map((r) => toMention(r, "news")),
-    ...community.map((r) => toMention(r, "community")),
+    ...relevant(news, 0.5).map((r) => toMention(r, "news")),
+    ...relevant(community, 0.3).map((r) => toMention(r, "community")),
+    ...relevant(social, 0.45).filter(isPost).map((r) => toMention(r, "social")),
+    ...relevant(reviews, 0.3).map((r) => toMention(r, "reviews")),
   ]) {
     const key = m.title.toLowerCase().slice(0, 60);
     if (isHomepage(m.url)) continue; // a site's front page is not a post about this problem
@@ -133,13 +156,14 @@ async function findMentions(topicQuery: string): Promise<Mention[]> {
     seen.add(m.url);
     mentions.push(m);
   }
-  return mentions.slice(0, 6);
+  return mentions.slice(0, 9);
 }
 
 function summarize(
   nearby: Signal["nearby"],
   citywide30: number | null,
   mentions: Mention[],
+  official: OfficialData | null,
 ): Pick<Signal, "level" | "headline"> {
   const near = nearby?.count ?? 0;
   const news = mentions.filter((m) => m.kind === "news").length;
@@ -165,12 +189,36 @@ function summarize(
         : "This is a known issue across Seattle.",
     };
   }
-  // No city counts for this kind of issue: say only what the news search supports.
+  // Business issues: counts from the state Attorney General's complaint records.
+  if (official?.namedCount) {
+    const n = official.namedCount;
+    return {
+      level: n >= 5 ? "widespread" : "some",
+      headline: `${n >= 5 ? "It's not just you." : "Others have complained too."} ${n.toLocaleString()} ${n === 1 ? "complaint" : "complaints"} matching “${official.businessName}” went to the state Attorney General in the last 12 months.`,
+    };
+  }
+  if (official?.categoryCount) {
+    return {
+      level: "some",
+      headline: `You're not alone. ${official.categoryCount.toLocaleString()} “${official.category}” complaints went to the state Attorney General in the last 12 months.`,
+    };
+  }
+  // No official counts for this kind of issue: say only what the news search supports.
   if (news >= 1) {
     return {
       level: "some",
       headline: `Others may be dealing with this too. ${news} recent news ${news === 1 ? "story touches" : "stories touch"} on it.`,
     };
+  }
+  if ((citywide30 ?? 0) >= 10) {
+    return {
+      level: "some",
+      headline: `Others are reporting this. ${citywide30} similar reports to the city in the last 30 days.`,
+    };
+  }
+  const posts = mentions.length - news;
+  if (posts >= 2) {
+    return { level: "some", headline: `Others have run into this. We found ${posts} public posts about it.` };
   }
   return {
     level: "first",
@@ -185,14 +233,34 @@ export async function buildSignal(input: {
   category: string | null;
   mapQuery: string;
   topicQuery: string;
+  businessCategory: string | null;
+  businessName: string;
+  neighborTopic: string | null;
 }): Promise<Signal> {
-  const { issueType, category, mapQuery, topicQuery } = input;
+  const { issueType, category, mapQuery, topicQuery, businessCategory, businessName } = input;
 
-  const [center, trend, mentions] = await Promise.all([
+  const [center, trend, mentions, official] = await Promise.all([
     geocode(mapQuery).catch(() => null),
     category ? citywideTrend(category).catch(() => null) : null,
-    findMentions(topicQuery),
+    findMentions(topicQuery, issueType, businessName),
+    issueType === "business"
+      ? businessComplaints(businessCategory, businessName).catch(() => null)
+      : null,
   ]);
+
+  // Reports from people using this app, keyed by kind of issue only (no location or text).
+  const label =
+    category ??
+    (issueType === "business" ? businessCategory : null) ??
+    (issueType === "neighbor" ? input.neighborTopic : null) ??
+    "other";
+  let tally: Tally | null = null;
+  try {
+    const key = `${issueType}:${label}`;
+    tally = { key, label, count30: countTally(getDb(), key) };
+  } catch {
+    tally = null;
+  }
 
   const near =
     category && center ? await nearbyReports(category, center).catch(() => null) : null;
@@ -201,7 +269,7 @@ export async function buildSignal(input: {
   const citywide30 = trend?.citywide30 ?? null;
 
   return {
-    ...summarize(nearby, citywide30, mentions),
+    ...summarize(nearby, citywide30, mentions, official),
     issueType,
     category,
     center,
@@ -211,5 +279,7 @@ export async function buildSignal(input: {
     citywide30,
     weekly: trend?.weekly ?? [],
     mentions,
+    official,
+    tally,
   };
 }

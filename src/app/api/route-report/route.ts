@@ -7,7 +7,7 @@ import { AnswerSchema, PlanSchema, type Source, type StreamEvent } from "@/lib/s
 export const maxDuration = 60;
 
 const PLAN_SYSTEM = `You help Seattle residents work out who to tell about any kind of problem: public infrastructure, a business (store, landlord, contractor, employer), a neighbor, or anything else.
-Given a resident's description (in any language) and an optional location, write two short English web search queries that will find (1) which agency or organization has authority over this kind of issue in Seattle or Washington State and (2) the current way to file a complaint or get help. Name the place ("Seattle" or "Washington State") in each query. If the location suggests a state highway, county road, or transit property, reflect that in a query. For business issues think of consumer protection, licensing, labor standards, public health and housing regulators; for neighbor issues think of code compliance, noise rules, animal control and mediation services. Also pick the closest city service category, a short news topic phrase, and a geocoder-friendly version of the location.`;
+Given a resident's description (in any language) and an optional location, write two short English web search queries that will find (1) which agency or organization has authority over this kind of issue in Seattle or Washington State and (2) the current way to file a complaint or get help. Name the place ("Seattle" or "Washington State") in each query. If the location suggests a state highway, county road, or transit property, reflect that in a query. For business issues think of consumer protection, licensing, labor standards, public health and housing regulators; for neighbor issues think of code compliance, noise rules, animal control and mediation services. For business issues also pick the consumer-complaint category and copy the business name if one was given; for neighbor issues pick the topic. Also pick the closest city service category, a short news topic phrase, and a geocoder-friendly version of the location.`;
 
 const ANSWER_SYSTEM = `You help Seattle residents work out who to tell about a problem and how. The problem can be anything: public infrastructure, a business, a neighbor, or something else.
 
@@ -83,6 +83,10 @@ export async function POST(req: Request) {
           category,
           mapQuery: plan?.map_query ?? "",
           topicQuery: plan?.topic_query ?? "",
+          businessCategory:
+            plan && plan.business_category !== "none" ? plan.business_category : null,
+          businessName: plan?.business_name ?? "",
+          neighborTopic: plan && plan.neighbor_topic !== "none" ? plan.neighbor_topic : null,
         })
           .then((signal) => send({ type: "signal", signal }))
           .catch(() => {});

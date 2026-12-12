@@ -30,6 +30,49 @@ export const ISSUE_TYPES = ["public", "business", "neighbor", "other"] as const;
 export type IssueType = (typeof ISSUE_TYPES)[number];
 
 // Step 1: a fast model turns the resident's words into English search queries.
+// Business categories used by the Washington Attorney General's consumer complaint data.
+export const BUSINESS_CATEGORIES = [
+  "Contractors",
+  "Residential Landlord",
+  "Restaurants and Bars",
+  "Retail Sales",
+  "Electronic Shopping",
+  "Auto Sales",
+  "Auto Repair",
+  "Motor Vehicle Towing",
+  "Parking Lots & Garages",
+  "Health Care",
+  "Health and Diet Clubs",
+  "Personal Care Services",
+  "Telecommunications",
+  "Broadband Providers",
+  "Insurance",
+  "Commercial Banking",
+  "Credit Card Issuers",
+  "Collections",
+  "Financing",
+  "Mortgage Lending",
+  "Real Estate Agents & Agencies",
+  "Home and Condo owner associations",
+  "Moving Companies",
+  "Travel",
+  "Taxi Service",
+  "Educational Services",
+  "Legal Services",
+  "Exterminating & pest control Services",
+] as const;
+
+export const NEIGHBOR_TOPICS = [
+  "Noise",
+  "Barking or loose pets",
+  "Property upkeep or junk",
+  "Trees, fences or property lines",
+  "Parking",
+  "Smoke or odors",
+  "Harassment or threats",
+  "Suspected unpermitted construction",
+] as const;
+
 export const PlanSchema = z.object({
   queries: z
     .array(z.string())
@@ -43,9 +86,18 @@ export const PlanSchema = z.object({
   city_category: z
     .enum([...CITY_CATEGORIES, "none"])
     .describe("The closest matching city service request category, or 'none' if nothing fits. Most business and neighbor issues are 'none'."),
+  business_category: z
+    .enum([...BUSINESS_CATEGORIES, "none"])
+    .describe("For business issues, the closest consumer-complaint category for the business involved. 'none' for other issue types or if nothing fits."),
+  business_name: z
+    .string()
+    .describe("The name of the business the resident named, exactly as they wrote it. Empty if they did not name one. Never a private individual's name."),
+  neighbor_topic: z
+    .enum([...NEIGHBOR_TOPICS, "none"])
+    .describe("For neighbor issues, the closest topic. 'none' for other issue types or if nothing fits."),
   topic_query: z
     .string()
-    .describe("A 2-5 word English phrase for finding recent local news about this kind of problem, e.g. 'Seattle potholes' or 'Seattle power outage'"),
+    .describe("A 3-6 word English phrase naming the specific complaint, for finding local news and public posts from other people with the same problem, e.g. 'Seattle potholes', 'Seattle neighbor barking dog complaint', 'Seattle contractor took deposit scam'. Describe the problem itself, not the agency that handles it."),
   map_query: z
     .string()
     .describe("The location rewritten for a geocoder, e.g. 'Rainier Ave S & S Genesee St, Seattle, WA' (use '&' for intersections) or 'Cal Anderson Park, Seattle, WA'. Empty if no location was given."),
@@ -91,7 +143,29 @@ export type Answer = z.infer<typeof AnswerSchema>;
 export type Source = { n: number; title: string; url: string; full?: boolean };
 
 // "Is it just me?": how widely this problem is being reported.
-export type Mention = { title: string; url: string; date?: string; kind: "news" | "community" };
+export type Mention = {
+  title: string;
+  url: string;
+  date?: string;
+  kind: "news" | "community" | "social" | "reviews";
+};
+
+// Official complaint records for issues outside the city's Find It, Fix It data.
+export type OfficialData = {
+  category: string | null;
+  businessName: string;
+  namedCount: number | null;
+  categoryCount: number | null;
+  stats: { value: string; label: string }[];
+  trend: { label: string; count: number }[];
+  trendCaption: string;
+  rows: { text: string; date: string; status: string }[];
+  rowsCaption: string;
+  source: string;
+};
+
+// People using this app who said the same kind of issue is happening to them.
+export type Tally = { key: string; label: string; count30: number };
 export type Signal = {
   issueType: IssueType;
   level: "widespread" | "some" | "first";
@@ -104,6 +178,8 @@ export type Signal = {
   citywide30: number | null;
   weekly: { weekStart: string; count: number }[];
   mentions: Mention[];
+  official: OfficialData | null;
+  tally: Tally | null;
 };
 
 // Events streamed from the API route to the page, one JSON object per line.

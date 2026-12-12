@@ -1,4 +1,7 @@
-import type { Signal } from "@/lib/schema";
+"use client";
+
+import { useState } from "react";
+import type { Signal, Tally } from "@/lib/schema";
 
 const LEVEL_STYLE: Record<Signal["level"], { dot: string; label: string; ring: string }> = {
   widespread: { dot: "bg-red-500", label: "Widely reported", ring: "border-red-200 bg-red-50" },
@@ -34,13 +37,67 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-function WeeklyChart({ weekly }: { weekly: Signal["weekly"] }) {
+// "This is happening to me too": an anonymous count kept by this app, by kind of issue only.
+function CountMeIn({ tally }: { tally: Tally }) {
+  const [count, setCount] = useState(tally.count30);
+  const [state, setState] = useState<"idle" | "saving" | "done" | "error">("idle");
+
+  async function add() {
+    setState("saving");
+    try {
+      const res = await fetch("/api/tally", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: tally.key }),
+      });
+      if (!res.ok) throw new Error();
+      const data = (await res.json()) as { count30: number };
+      setCount(data.count30);
+      setState("done");
+    } catch {
+      setState("error");
+    }
+  }
+
+  const others = state === "done" ? count - 1 : count;
+  return (
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-stone-50 px-4 py-3 ring-1 ring-stone-200">
+      <p className="min-w-0 flex-1 text-sm text-stone-700">
+        <span className="text-xl font-semibold tabular-nums text-stone-900">{others}</span>{" "}
+        {others === 1 ? "person" : "people"} using this site said the same in the last 30 days
+        {tally.label !== "other" && <span className="text-stone-500"> ({tally.label})</span>}.
+        {state === "done" && <span className="text-emerald-800"> You&apos;re counted.</span>}
+        {state === "error" && <span className="text-red-700"> Couldn&apos;t save. Try again.</span>}
+      </p>
+      {state !== "done" && (
+        <button
+          type="button"
+          onClick={add}
+          disabled={state === "saving"}
+          className="shrink-0 rounded-full bg-emerald-800 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-900 disabled:opacity-60"
+        >
+          Me too
+        </button>
+      )}
+    </div>
+  );
+}
+
+const MENTION_LABEL: Record<Signal["mentions"][number]["kind"], string> = {
+  news: "News",
+  community: "Neighborhood",
+  social: "Public post",
+  reviews: "Reviews",
+};
+
+type Bar = { key: string; label: string; count: number };
+
+function BarChart({ bars, caption, endLabel }: { bars: Bar[]; caption: string; endLabel: string }) {
+  const weekly = bars.map((b) => ({ weekStart: b.key, label: b.label, count: b.count }));
   const max = Math.max(1, ...weekly.map((w) => w.count));
   return (
     <figure className="mt-4">
-      <figcaption className="mb-2 text-xs text-stone-500">
-        Citywide reports per week, last 8 weeks
-      </figcaption>
+      <figcaption className="mb-2 text-xs text-stone-500">{caption}</figcaption>
       <div className="flex h-20 items-end gap-1.5" role="img" aria-label="Weekly report counts">
         {weekly.map((week, i) => (
           <div key={week.weekStart} className="flex h-full flex-1 flex-col justify-end">
@@ -48,7 +105,7 @@ function WeeklyChart({ weekly }: { weekly: Signal["weekly"] }) {
               {week.count}
             </span>
             <div
-              title={`Week of ${shortDate(week.weekStart)}: ${week.count} reports`}
+              title={`${week.label}: ${week.count}`}
               className={`rounded-t ${i === weekly.length - 1 ? "bg-emerald-700" : "bg-emerald-700/35"}`}
               style={{ height: `${Math.max(4, (week.count / max) * 100)}%` }}
             />
@@ -56,8 +113,8 @@ function WeeklyChart({ weekly }: { weekly: Signal["weekly"] }) {
         ))}
       </div>
       <div className="mt-1 flex justify-between text-[10px] text-stone-400">
-        <span>{shortDate(weekly[0]?.weekStart)}</span>
-        <span>this week</span>
+        <span>{weekly[0]?.label}</span>
+        <span>{endLabel}</span>
       </div>
     </figure>
   );
@@ -90,6 +147,41 @@ export function SignalPanel({ signal }: { signal: Signal }) {
       </div>
 
       <div className="p-5 sm:p-6">
+        {signal.tally && <CountMeIn key={signal.tally.key} tally={signal.tally} />}
+
+        {signal.official && (
+          <>
+            <div className={`grid gap-2 ${signal.official.stats.length >= 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+              {signal.official.stats.map((stat) => (
+                <Stat key={stat.label} value={stat.value} label={stat.label} />
+              ))}
+            </div>
+            {signal.official.trend.length > 1 && (
+              <BarChart
+                bars={signal.official.trend.map((t, i) => ({ key: `${i}`, label: t.label, count: t.count }))}
+                caption={signal.official.trendCaption}
+                endLabel="this month so far"
+              />
+            )}
+            {signal.official.rows.length > 0 && (
+              <>
+                <p className="mt-4 text-xs text-stone-500">{signal.official.rowsCaption}</p>
+                <ul className="mt-1 space-y-1">
+                  {signal.official.rows.map((row, i) => (
+                    <li key={i} className="flex items-baseline gap-2 text-sm text-stone-700">
+                      <span className="w-20 shrink-0 text-xs tabular-nums text-stone-400">
+                        {new Date(row.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{row.text}</span>
+                      <span className="shrink-0 text-xs text-stone-500">{row.status}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <p className="mt-3 text-xs text-stone-400">{signal.official.source}</p>
+          </>
+        )}
         {signal.category && (
           <>
             <div className="grid grid-cols-3 gap-2">
@@ -103,7 +195,17 @@ export function SignalPanel({ signal }: { signal: Signal }) {
                 label="citywide, 30 days"
               />
             </div>
-            {signal.weekly.length > 0 && <WeeklyChart weekly={signal.weekly} />}
+            {signal.weekly.length > 0 && (
+              <BarChart
+                bars={signal.weekly.map((w) => ({
+                  key: w.weekStart,
+                  label: `Week of ${shortDate(w.weekStart)}`,
+                  count: w.count,
+                }))}
+                caption="Citywide reports per week, last 8 weeks"
+                endLabel="this week"
+              />
+            )}
             {signal.recentNearby.length > 0 && (
               <ul className="mt-4 space-y-1">
                 {signal.recentNearby.map((report, i) => (
@@ -130,7 +232,7 @@ export function SignalPanel({ signal }: { signal: Signal }) {
           </>
         )}
 
-        {!signal.category && (
+        {!signal.category && !signal.official && (
           <p className="text-sm text-stone-600">
             {signal.issueType === "business" || signal.issueType === "neighbor"
               ? "The city's open data doesn't count this kind of complaint, so this is based on recent news and neighborhood posts only."
@@ -155,7 +257,7 @@ export function SignalPanel({ signal }: { signal: Signal }) {
                     <span className="line-clamp-1">{mention.title}</span>
                   </a>
                   <span className="text-xs text-stone-500">
-                    {mention.kind === "news" ? "News" : "Neighborhood"} · {hostOf(mention.url)}
+                    {MENTION_LABEL[mention.kind]} · {hostOf(mention.url)}
                     {shortDate(mention.date) && ` · ${shortDate(mention.date)}`}
                   </span>
                 </li>
