@@ -35,7 +35,7 @@ function evidence(signal: Signal): string[] {
   }
   if (signal.tally && signal.tally.count30 > 0) {
     lines.push(
-      `${signal.tally.count30} ${signal.tally.count30 === 1 ? "other resident has" : "other residents have"} flagged the same thing on "Who do I ask?" in the last 30 days.`,
+      `${signal.tally.count30} ${signal.tally.count30 === 1 ? "other resident has" : "other residents have"} flagged the same thing on "Ask Seattle" in the last 30 days.`,
     );
   }
   return lines;

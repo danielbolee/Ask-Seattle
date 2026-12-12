@@ -1,4 +1,4 @@
-# Who do I ask?
+# Ask Seattle
 
 Describe a city problem, get the right agency and a ready-to-send report. Built with Claude + Tavily.
 

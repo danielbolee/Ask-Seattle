@@ -151,7 +151,7 @@ export default function Home() {
           </Link>
         </div>
         <h1 className="text-4xl font-semibold tracking-tight text-stone-900 sm:text-5xl">
-          Who do I ask?
+          Ask Seattle
         </h1>
         <p className="mt-3 text-lg text-stone-600">
           A pothole, a business that wronged you, a problem with a neighbor. Describe it, see if
