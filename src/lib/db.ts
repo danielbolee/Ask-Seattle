@@ -22,7 +22,10 @@ CREATE INDEX IF NOT EXISTS reports_created_at ON reports (created_at DESC);
 /** Opens (creating if needed) a reports database. Use ":memory:" in tests. */
 export function openDb(path: string): DatabaseSync {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
-  const db = new DatabaseSync(path);
+  // The dev server and `npm run seed` share the file: WAL lets reads continue during a write,
+  // and the timeout makes a second writer wait rather than fail with SQLITE_BUSY.
+  const db = new DatabaseSync(path, { timeout: 2000 });
+  if (path !== ":memory:") db.exec("PRAGMA journal_mode = WAL");
   db.exec(SCHEMA);
   return db;
 }

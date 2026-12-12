@@ -7,8 +7,16 @@ const DEMO_COUNT = 60;
 const DEMO_SEED = 20261212;
 
 const db = openDb(DEFAULT_DB_PATH);
-deleteDemoReports(db);
-for (const { createdAt, ...report } of generateDemoReports(DEMO_COUNT, DEMO_SEED)) {
-  insertReport(db, report, { isDemo: true, createdAt });
+// One transaction: the running app never sees a half-seeded map.
+db.exec("BEGIN IMMEDIATE");
+try {
+  deleteDemoReports(db);
+  for (const { createdAt, ...report } of generateDemoReports(DEMO_COUNT, DEMO_SEED)) {
+    insertReport(db, report, { isDemo: true, createdAt });
+  }
+  db.exec("COMMIT");
+} catch (err) {
+  db.exec("ROLLBACK");
+  throw err;
 }
 console.log(`Seeded ${DEMO_COUNT} demo reports into ${DEFAULT_DB_PATH}`);
