@@ -16,6 +16,7 @@ const RADIUS_METERS = 800; // about half a mile
 const NEARBY_CAP = 200;
 const OPEN_STATUSES = new Set(["New", "Open", "Reported", "Duplicate (Open)"]);
 const DAY_MS = 24 * 60 * 60 * 1000;
+const BROAD_CATEGORIES = new Set(["Parks and Recreation Maintenance", "Business Related Complaint"]);
 
 // Socrata stores floating timestamps: no timezone suffix.
 function daysAgo(days: number): string {
@@ -146,7 +147,7 @@ async function findMentions(
   for (const m of [
     ...relevant(news, 0.5).map((r) => toMention(r, "news")),
     ...relevant(community, 0.3).map((r) => toMention(r, "community")),
-    ...relevant(social, 0.45).filter(isPost).map((r) => toMention(r, "social")),
+    ...relevant(social, 0.5).filter(isPost).map((r) => toMention(r, "social")),
     ...relevant(reviews, 0.3).map((r) => toMention(r, "reviews")),
   ]) {
     const key = m.title.toLowerCase().slice(0, 60);
@@ -164,21 +165,32 @@ function summarize(
   citywide30: number | null,
   mentions: Mention[],
   official: OfficialData | null,
+  category: string | null,
 ): Pick<Signal, "level" | "headline"> {
+  // Name the city category in the headline so the count can't be read as something narrower.
+  const kind = category ? `“${category}”` : "similar";
   const near = nearby?.count ?? 0;
   const news = mentions.filter((m) => m.kind === "news").length;
   const nearText = nearby?.capped ? `${near}+` : String(near);
 
+  // Catch-all categories cover many unrelated problems, so their counts are context, not
+  // evidence that others have this exact problem.
+  if (category && BROAD_CATEGORIES.has(category) && near >= 1) {
+    return {
+      level: "some",
+      headline: `${nearText} ${kind} ${near === 1 ? "report" : "reports"} of all kinds near here in the last 30 days. The city doesn't break these down further.`,
+    };
+  }
   if (near >= 5 || (near >= 2 && news >= 2)) {
     return {
       level: "widespread",
-      headline: `It's not just you. ${nearText} similar reports near here in the last 30 days.`,
+      headline: `It's not just you. ${nearText} ${kind} reports near here in the last 30 days.`,
     };
   }
   if (near >= 1) {
     return {
       level: "some",
-      headline: `A few others have noticed. ${nearText} similar ${near === 1 ? "report" : "reports"} near here in the last 30 days.`,
+      headline: `A few others have noticed. ${nearText} ${kind} ${near === 1 ? "report" : "reports"} near here in the last 30 days.`,
     };
   }
   if ((citywide30 ?? 0) >= 50) {
@@ -204,16 +216,16 @@ function summarize(
     };
   }
   // No official counts for this kind of issue: say only what the news search supports.
-  if (news >= 1) {
+  if (news >= 2) {
     return {
       level: "some",
-      headline: `Others may be dealing with this too. ${news} recent news ${news === 1 ? "story touches" : "stories touch"} on it.`,
+      headline: `Others may be dealing with this too. ${news} recent news stories touch on it.`,
     };
   }
   if ((citywide30 ?? 0) >= 10) {
     return {
       level: "some",
-      headline: `Others are reporting this. ${citywide30} similar reports to the city in the last 30 days.`,
+      headline: `Others are reporting this. ${citywide30} ${kind} reports to the city in the last 30 days.`,
     };
   }
   const posts = mentions.length - news;
@@ -269,7 +281,7 @@ export async function buildSignal(input: {
   const citywide30 = trend?.citywide30 ?? null;
 
   return {
-    ...summarize(nearby, citywide30, mentions, official),
+    ...summarize(nearby, citywide30, mentions, official, category),
     issueType,
     category,
     center,

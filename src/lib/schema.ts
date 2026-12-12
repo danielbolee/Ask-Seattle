@@ -85,7 +85,7 @@ export const PlanSchema = z.object({
     .describe("True if this could be an immediate danger to life or safety"),
   city_category: z
     .enum([...CITY_CATEGORIES, "none"])
-    .describe("The closest matching city service request category, or 'none' if nothing fits. Most business and neighbor issues are 'none'."),
+    .describe("The city service request category whose reports are about this same problem, or 'none'. Pick one only when other reports in that category would be the same kind of thing the resident is describing (a pothole report for a pothole). Use 'none' for requests for something new (a new court, crosswalk, bus route, more police), for policy opinions, and for most business and neighbor issues: counting unrelated maintenance reports would mislead the resident."),
   business_category: z
     .enum([...BUSINESS_CATEGORIES, "none"])
     .describe("For business issues, the closest consumer-complaint category for the business involved. 'none' for other issue types or if nothing fits."),

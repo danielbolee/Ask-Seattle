@@ -63,10 +63,21 @@ function CountMeIn({ tally }: { tally: Tally }) {
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-stone-50 px-4 py-3 ring-1 ring-stone-200">
       <p className="min-w-0 flex-1 text-sm text-stone-700">
-        <span className="text-xl font-semibold tabular-nums text-stone-900">{others}</span>{" "}
-        {others === 1 ? "person" : "people"} using this site said the same in the last 30 days
-        {tally.label !== "other" && <span className="text-stone-500"> ({tally.label})</span>}.
-        {state === "done" && <span className="text-emerald-800"> You&apos;re counted.</span>}
+        {state === "done" && others === 0 ? (
+          <span className="text-emerald-800">
+            You&apos;re counted, and the first to say so here in the last 30 days.
+          </span>
+        ) : (
+          <>
+            {state === "done" && <span className="text-emerald-800">You&apos;re counted, along with </span>}
+            <span className="text-xl font-semibold tabular-nums text-stone-900">{others}</span>{" "}
+            {state === "done"
+              ? others === 1 ? "other person" : "others"
+              : `${others === 1 ? "person" : "people"} using this site said the same`}{" "}
+            in the last 30 days
+            {tally.label !== "other" && <span className="text-stone-500"> ({tally.label})</span>}.
+          </>
+        )}
         {state === "error" && <span className="text-red-700"> Couldn&apos;t save. Try again.</span>}
       </p>
       {state !== "done" && (
