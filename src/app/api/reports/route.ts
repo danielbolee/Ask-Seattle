@@ -1,13 +1,17 @@
-import type { Report } from "@/lib/report";
+import { getDb } from "@/lib/db";
+import { insertReport, listReports, parseCategory } from "@/lib/reportsRepo";
 import { validateNewReport } from "@/lib/validate";
 
-// STUB: returns no reports and does not persist. Replaced by the SQLite repository next.
+// GET /api/reports?category=<Category> → Report[] (newest first)
 export async function GET(request: Request): Promise<Response> {
-  void request; // read for ?category= once persistence lands; also keeps this handler dynamic
-  const reports: Report[] = [];
-  return Response.json(reports);
+  const category = parseCategory(new URL(request.url).searchParams.get("category"));
+  if (category === "invalid") {
+    return Response.json({ error: "unknown category" }, { status: 400 });
+  }
+  return Response.json(listReports(getDb(), { category }));
 }
 
+// POST /api/reports with a NewReport body → 201 Report | 400 { error }
 export async function POST(request: Request): Promise<Response> {
   let body: unknown;
   try {
@@ -18,11 +22,6 @@ export async function POST(request: Request): Promise<Response> {
   const result = validateNewReport(body);
   if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
 
-  const report: Report = {
-    ...result.value,
-    id: crypto.randomUUID(),
-    createdAt: new Date().toISOString(),
-    isDemo: false,
-  };
+  const report = insertReport(getDb(), result.value, { isDemo: false });
   return Response.json(report, { status: 201 });
 }
