@@ -35,7 +35,7 @@ The shared contract lives in [`src/lib/report.ts`](src/lib/report.ts).
 - `GET /api/reports?category=<category>` returns `Report[]`, newest first. Unknown category → `400`.
 - `POST /api/reports` with a `NewReport` body (`category, title, description, lat, lng, status,
   address?, reportedTo?`) returns `201` with the saved `Report`, or `400 { error }`. Locations must be
-  inside Seattle; `reportedTo.sourceUrl` must be http(s). The server sets `id`, `createdAt` and
+  inside Seattle; `reportedTo.sourceUrl` must be http(s); `status: "reported"` requires `reportedTo`. The server sets `id`, `createdAt` and
   `isDemo: false`.
 
 Categories: `pothole`, `sidewalk`, `road_closure`, `transit`, `outage`, `streetlight`, `other`.

@@ -67,6 +67,9 @@ export function validateNewReport(input: unknown): ValidationResult {
     return fail("location must be inside Seattle");
   }
   if (!isStatus(status)) return fail("status must be 'open' or 'reported'");
+  if (status === "reported" && reportedTo === undefined) {
+    return fail("reportedTo is required when status is 'reported'");
+  }
 
   const value: NewReport = { category, title: title.trim(), description, lat, lng, status };
   if (address !== undefined) {

@@ -27,7 +27,7 @@ export type Report = {
   lng: number;
   address?: string;
   status: Status;
-  reportedTo?: ReportedTo;
+  reportedTo?: ReportedTo; // required when status is "reported"
   isDemo: boolean; // seeded demo data; always false for reports created via POST
 };
 

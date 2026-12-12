@@ -87,3 +87,7 @@ test("drops client-supplied id / createdAt / isDemo from the value", () => {
     assert.equal("isDemo" in r.value, false);
   }
 });
+
+test("rejects status 'reported' without reportedTo", () => {
+  assert.match(rejects(without(valid, "reportedTo")), /reportedTo/);
+});
