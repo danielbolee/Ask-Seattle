@@ -26,7 +26,7 @@ npm run dev            # http://localhost:3000
 
 ```bash
 npm run lint
-npx tsc --noEmit
+npx next typegen && npx tsc --noEmit
 npm test               # node --test, no extra test runner
 npm run build
 ```
@@ -40,7 +40,7 @@ The shared contract lives in [`src/lib/report.ts`](src/lib/report.ts).
 - `GET /api/reports?category=<category>` returns `Report[]`, newest first. Unknown category → `400`.
 - `POST /api/reports` with a `NewReport` body (`category, title, description, lat, lng, status,
   address?, reportedTo?`) returns `201` with the saved `Report`, or `400 { error }`. Locations must be
-  inside Seattle; `reportedTo.sourceUrl` must be http(s); `status: "reported"` requires `reportedTo`. The server sets `id`, `createdAt` and
+  inside the downtown Seattle service area (`SERVICE_AREA` in `src/lib/report.ts`); `reportedTo.sourceUrl` must be http(s); `status: "reported"` requires `reportedTo`. The server sets `id`, `createdAt` and
   `isDemo: false`.
 
 Categories: `pothole`, `sidewalk`, `road_closure`, `transit`, `outage`, `streetlight`, `other`.
@@ -76,8 +76,11 @@ Resolution Center of King County, WashingtonLawHelp, BBB). The list is in `src/l
 ## Decisions
 
 - Next.js 16 + TypeScript, SQLite through Node's built-in `node:sqlite` (no database dependency).
-- Map: Leaflet + react-leaflet with OpenStreetMap tiles (no API key). The map loads client-only because
-  Leaflet needs `window`.
+- Map: MapLibre GL via react-map-gl, with OpenFreeMap's Liberty vector style (no API key), locked to
+  downtown Seattle. Pins use Lucide icons. The map loads client-only because MapLibre needs `window`.
+  MapLibre 6 loads its tile worker from a separate file, so `predev`/`prebuild` copy it into `public/`
+  (`scripts/copy-maplibre-worker.ts`; the copy is gitignored).
+- `/map?report=<id>` opens the map on that report; "See it on the map" after saving a report links there.
 - Map pins are our own reports plus seeded demo data. The city's 311 dataset is used only for the
   "Is it just me?" counts in the report flow, not for pins.
 - Drafted emails open in the user's own mail client; the server never sends email.

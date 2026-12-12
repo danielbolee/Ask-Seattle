@@ -3,26 +3,22 @@ import { CATEGORIES, type Category, type NewReport, type ReportedTo } from "./re
 /** Fixed so seeding is reproducible: demo dates fall in the 30 days before this. */
 const REFERENCE_DATE = Date.parse("2026-12-12T20:00:00.000Z");
 const DAY_MS = 86_400_000;
-const JITTER_DEG = 0.006; // ~500 m
+const JITTER_DEG = 0.0022; // ~200 m, keeps every point inside SERVICE_AREA
 
+// Anchor points inside SERVICE_AREA (downtown Seattle).
 const NEIGHBORHOODS: ReadonlyArray<{ name: string; lat: number; lng: number }> = [
-  { name: "Capitol Hill", lat: 47.6253, lng: -122.3222 },
-  { name: "Ballard", lat: 47.6687, lng: -122.3847 },
-  { name: "Fremont", lat: 47.6505, lng: -122.35 },
-  { name: "University District", lat: 47.6615, lng: -122.3138 },
-  { name: "Downtown", lat: 47.6062, lng: -122.3321 },
   { name: "Belltown", lat: 47.6142, lng: -122.346 },
-  { name: "South Lake Union", lat: 47.627, lng: -122.3365 },
-  { name: "Queen Anne", lat: 47.637, lng: -122.357 },
-  { name: "Wallingford", lat: 47.6615, lng: -122.3346 },
-  { name: "Green Lake", lat: 47.68, lng: -122.329 },
-  { name: "Northgate", lat: 47.706, lng: -122.325 },
-  { name: "Central District", lat: 47.608, lng: -122.3 },
-  { name: "Beacon Hill", lat: 47.5681, lng: -122.311 },
-  { name: "Columbia City", lat: 47.5596, lng: -122.2867 },
-  { name: "West Seattle Junction", lat: 47.5615, lng: -122.3868 },
-  { name: "Georgetown", lat: 47.548, lng: -122.322 },
-  { name: "Rainier Beach", lat: 47.5137, lng: -122.26 },
+  { name: "Pike Place Market", lat: 47.6097, lng: -122.3422 },
+  { name: "Westlake", lat: 47.6115, lng: -122.337 },
+  { name: "Downtown", lat: 47.6062, lng: -122.3366 },
+  { name: "Denny Triangle", lat: 47.6175, lng: -122.338 },
+  { name: "South Lake Union", lat: 47.6255, lng: -122.338 },
+  { name: "Seattle Center", lat: 47.6205, lng: -122.3493 },
+  { name: "Pioneer Square", lat: 47.6015, lng: -122.3343 },
+  { name: "International District", lat: 47.5985, lng: -122.3247 },
+  { name: "First Hill", lat: 47.6079, lng: -122.326 },
+  { name: "Capitol Hill", lat: 47.6145, lng: -122.3208 },
+  { name: "Waterfront", lat: 47.6055, lng: -122.3405 },
 ];
 
 // Real agencies and their public pages. No email addresses: demo data must not invent contacts.

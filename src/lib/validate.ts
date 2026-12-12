@@ -2,7 +2,7 @@ import {
   type NewReport,
   type ReportedTo,
   type Status,
-  SEATTLE_BOUNDS,
+  SERVICE_AREA,
   STATUSES,
   isCategory,
 } from "./report.ts";
@@ -62,9 +62,9 @@ export function validateNewReport(input: unknown): ValidationResult {
   if (typeof lng !== "number" || !Number.isFinite(lng) || lng < -180 || lng > 180) {
     return fail("lng must be a number between -180 and 180");
   }
-  const b = SEATTLE_BOUNDS;
+  const b = SERVICE_AREA;
   if (lat < b.minLat || lat > b.maxLat || lng < b.minLng || lng > b.maxLng) {
-    return fail("location must be inside Seattle");
+    return fail(`This map covers ${b.name} only; that location is outside it.`);
   }
   if (!isStatus(status)) return fail("status must be 'open' or 'reported'");
   if (status === "reported" && reportedTo === undefined) {
