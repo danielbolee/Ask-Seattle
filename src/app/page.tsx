@@ -168,7 +168,7 @@ export default function Home() {
         className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5"
       >
         <label htmlFor="problem" className="mb-1.5 block text-sm font-medium text-stone-700">
-          What&apos;s wrong?
+          What&apos;s up?
         </label>
         <textarea
           id="problem"
@@ -196,7 +196,7 @@ export default function Home() {
           disabled={loading || !problem.trim()}
           className="mt-4 w-full rounded-lg bg-emerald-800 px-4 py-3 text-base font-medium text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {loading ? "Finding the right office…" : "Find who handles this"}
+          {loading ? "Finding the right office…" : "Ask"}
         </button>
       </form>
 
