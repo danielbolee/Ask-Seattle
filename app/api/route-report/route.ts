@@ -1,0 +1,133 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { tavilySearch, type TavilyResult } from "@/lib/tavily";
+import { AnswerSchema, PlanSchema, type Source, type StreamEvent } from "@/lib/schema";
+
+export const maxDuration = 60;
+
+const PLAN_SYSTEM = `You help Seattle residents report problems to local government.
+Given a resident's description (in any language) and an optional location, write two short English web search queries that will find (1) which Seattle-area agency handles this kind of problem and (2) the current official way to report it. Include "Seattle" in each query. If the location suggests a state highway, county road, or transit property, reflect that in a query.`;
+
+const ANSWER_SYSTEM = `You help Seattle residents work out who to tell about a problem and how.
+
+You are given the resident's description, an optional location, and numbered search results from official government sites, fetched live just now.
+
+Rules:
+- Answer only from the numbered sources. Every channel (link, phone number, app, email) must appear in a source; copy it exactly and give that source's number. Never invent a URL or phone number.
+- If the problem could be an immediate danger to life or safety (downed power line, fire, crime in progress, someone in medical distress), set emergency to true and tell the resident to call 911 first.
+- If who is responsible depends on exactly where it is (for example a city street versus a state highway), say so in jurisdiction_note.
+- For reports about people living outside or encampments, use a respectful, service-oriented tone and prefer channels that send outreach.
+- Write summary, notes and the draft report in the same language the resident used. Keep agency names and URLs as they appear in the sources.
+- If the sources do not clearly answer the question, set confidence to low and say what is missing in caveat. Do not guess.
+- This is information to help the resident reach the right office. It is not legal advice.`;
+
+function formatSources(results: TavilyResult[]): string {
+  return results
+    .map((r, i) => `[${i + 1}] ${r.title}\nURL: ${r.url}\n${r.content}`)
+    .join("\n\n");
+}
+
+export async function POST(req: Request) {
+  const body = (await req.json().catch(() => null)) as {
+    problem?: string;
+    location?: string;
+  } | null;
+
+  const problem = body?.problem?.trim() ?? "";
+  const location = body?.location?.trim() ?? "";
+  if (!problem) {
+    return Response.json({ error: "Describe the problem first." }, { status: 400 });
+  }
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (event: StreamEvent) =>
+        controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+
+      try {
+        if (!process.env.TAVILY_API_KEY) {
+          throw new Error("Missing TAVILY_API_KEY. Add it to .env.local and restart.");
+        }
+        const client = new Anthropic();
+        const userText = `Problem: ${problem}\nLocation: ${location || "(not given)"}`;
+
+        // 1. Plan the searches with a fast model.
+        send({ type: "step", text: "Understanding the problem" });
+        const planResponse = await client.messages.parse({
+          model: "claude-haiku-5-5",
+          max_tokens: 2000,
+          output_config: { effort: "low", format: zodOutputFormat(PlanSchema) },
+          system: PLAN_SYSTEM,
+          messages: [{ role: "user", content: userText }],
+        });
+        const plan = planResponse.parsed_output;
+        const queries = (plan?.queries ?? []).filter(Boolean).slice(0, 2);
+        if (queries.length === 0) {
+          queries.push(`how to report ${problem} Seattle`);
+        }
+        send({ type: "queries", queries });
+
+        // 2. Search official sites live with Tavily.
+        send({ type: "step", text: "Searching official sites with Tavily" });
+        const batches = await Promise.all(queries.map((q) => tavilySearch(q)));
+        const seen = new Set<string>();
+        const results: TavilyResult[] = [];
+        for (const r of batches.flat().sort((a, b) => b.score - a.score)) {
+          if (seen.has(r.url)) continue;
+          seen.add(r.url);
+          results.push(r);
+        }
+        const top = results.slice(0, 8);
+        if (top.length === 0) {
+          throw new Error(
+            "The search found no official pages for this. Try describing the problem differently.",
+          );
+        }
+        const sources: Source[] = top.map((r, i) => ({ n: i + 1, title: r.title, url: r.url }));
+        send({ type: "sources", sources });
+
+        // 3. Write the answer from those sources only.
+        send({ type: "step", text: `Reading ${top.length} official pages` });
+        const answerResponse = await client.messages.parse({
+          model: "claude-opus-5-5",
+          max_tokens: 16000,
+          output_config: { effort: "low", format: zodOutputFormat(AnswerSchema) },
+          system: ANSWER_SYSTEM,
+          messages: [
+            {
+              role: "user",
+              content: `${userText}\n\nSearch results:\n\n${formatSources(top)}`,
+            },
+          ],
+        });
+
+        if (answerResponse.stop_reason === "refusal" || !answerResponse.parsed_output) {
+          throw new Error("Couldn't produce an answer for this request. Try rephrasing it.");
+        }
+        send({ type: "result", result: answerResponse.parsed_output });
+      } catch (error) {
+        let message = "Something went wrong. Please try again.";
+        if (error instanceof Anthropic.AuthenticationError) {
+          message = "Claude API credentials are missing or invalid. Check ANTHROPIC_API_KEY in .env.local.";
+        } else if (error instanceof Anthropic.RateLimitError) {
+          message = "Claude is rate limited right now. Wait a moment and try again.";
+        } else if (error instanceof Anthropic.APIError) {
+          message = `Claude API error (${error.status}). Try again.`;
+        } else if (error instanceof Error) {
+          message = error.message;
+        }
+        send({ type: "error", message });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}

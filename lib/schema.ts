@@ -1,0 +1,55 @@
+import { z } from "zod";
+
+// Step 1: a fast model turns the resident's words into English search queries.
+export const PlanSchema = z.object({
+  queries: z
+    .array(z.string())
+    .describe("Two short English web search queries to find who handles this problem in Seattle and how to report it"),
+  possible_emergency: z
+    .boolean()
+    .describe("True if this could be an immediate danger to life or safety"),
+});
+
+// Step 2: the answer, written only from the search results.
+export const AnswerSchema = z.object({
+  emergency: z.boolean(),
+  emergency_note: z
+    .string()
+    .describe("If emergency is true, one sentence telling the resident to call 911 and why. Otherwise empty."),
+  agency: z.string().describe("Name of the agency or department that handles this"),
+  summary: z
+    .string()
+    .describe("One or two sentences: who handles this and why, in the resident's language"),
+  jurisdiction_note: z
+    .string()
+    .describe("If responsibility depends on location (city street vs state highway vs county), say so briefly. Otherwise empty."),
+  channels: z.array(
+    z.object({
+      label: z.string().describe("Short button label, e.g. 'Report online' or 'Call 206-684-3000'"),
+      type: z.enum(["web", "phone", "app", "email"]),
+      value: z.string().describe("The URL, phone number or email address exactly as it appears in a source"),
+      source: z.number().describe("Number of the source this channel came from"),
+    }),
+  ),
+  draft_report: z
+    .string()
+    .describe("A ready-to-paste report in the resident's language: what, where, why it matters. Use [brackets] for details the resident must fill in."),
+  sources_used: z.array(z.number()).describe("Numbers of the sources the answer relies on"),
+  confidence: z.enum(["high", "medium", "low"]),
+  caveat: z
+    .string()
+    .describe("Anything the sources did not settle, or empty if nothing"),
+});
+
+export type Plan = z.infer<typeof PlanSchema>;
+export type Answer = z.infer<typeof AnswerSchema>;
+
+export type Source = { n: number; title: string; url: string };
+
+// Events streamed from the API route to the page, one JSON object per line.
+export type StreamEvent =
+  | { type: "step"; text: string }
+  | { type: "queries"; queries: string[] }
+  | { type: "sources"; sources: Source[] }
+  | { type: "result"; result: Answer }
+  | { type: "error"; message: string };
