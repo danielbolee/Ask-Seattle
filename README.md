@@ -25,7 +25,7 @@ npm run dev            # http://localhost:3000
 
 ```bash
 npm run lint
-npx tsc --noEmit
+npx next typegen && npx tsc --noEmit
 npm test               # node --test, no extra test runner
 npm run build
 ```
