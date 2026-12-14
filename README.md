@@ -53,6 +53,9 @@ Categories: `pothole`, `sidewalk`, `road_closure`, `transit`, `outage`, `streetl
 
 1. Claude Haiku plans two English search queries and picks a city category, a news topic and a
    geocoder-friendly location ([`src/lib/schema.ts`](src/lib/schema.ts)).
+   The same structured call classifies proposed gardening in Seattle planting strips/right-of-way
+   and extracts editable plant/structure prefills. A `gardening` event carries the gated intent;
+   there is no additional model call or keyword-based relevance check.
 2. Tavily Search finds pages on official domains only, then Tavily Extract reads the top three in
    full so direct report-form links reach the answer ([`src/lib/tavily.ts`](src/lib/tavily.ts)).
 3. In parallel, [`src/lib/signal.ts`](src/lib/signal.ts) builds the "Is it just me?" signal: similar
@@ -104,6 +107,43 @@ measurement-required. The page links to
 and lists the other setbacks, access, roots, utilities, permit, and 811 requirements.
 Lookup failures are visible and do not prevent manual onsite screening. No API keys are needed;
 locations go to ArcGIS and are not saved to the reports database.
+
+## Inline gardening permit preparation
+
+An explicit proposed planting-strip/public-right-of-way garden, raised bed, street tree or rain
+garden can show an interactive builder inside the report answer. Private-yard gardens, maintenance
+complaints, unrelated requests, ambiguous ownership, emergencies and business/neighbor disputes
+do not activate it. The classifier is instructed to prefer false negatives; unit tests exercise its
+structured schema and conservative decision contract with English, Spanish and Chinese fixtures,
+not live-model accuracy.
+
+The builder reuses `PlantingStripChecker` for location/frontage confirmation, raw unverified city
+inventory and a resident-confirmed measured strip width. Residents then edit work-area dimensions,
+plant species/quantities/mature heights/planting footprints and bed types/sizes/materials/placements.
+They mark existing trees, driveways, intersections, hydrants and poles using onsite coordinates,
+identify the property line and sidewalk width, and enter the north direction. Changing the site
+or design invalidates the relevant review confirmations.
+
+Checks cover mature plant heights (36 inches, or 30 near intersections/driveways), tree clearance,
+the separate 18-inch curbside landing strip beside parking, the 6-foot raised-bed strip minimum,
+18-inch bed height, 40-foot bed length, sidewalk/curb/utility and inter-bed clearances, creosote,
+and 811. Marked features also drive geometric clearance/sightline checks. Tree/rain-garden and
+nonstandard right-of-way projects remain specialist-review drafts rather than automatic eligibility.
+
+The generated, scaled top-down site plan shows property line, sidewalk, strip, curb/street,
+work area, plants, structures, setbacks, marked obstacles, north arrow and scale bar, with rule
+conflicts flagged. It follows the layout conventions of SDOT's
+[corner-frontage template](https://www.seattle.gov/documents/Departments/SDOT/Services/Permits/TemplatesAndChecklists/SitePlanCornerFrontageFormFill.pdf)
+and [blank matrix](https://www.seattle.gov/documents/Departments/SDOT/PublicSpaceManagement/SitePlanMatrix_11x17_Fill.pdf).
+It is labeled **resident measurements, not a survey**. A printable PNG and ready-to-paste summary
+are generated locally in the browser; drafts are not persisted or sent to the City.
+
+[SDOT's live page](https://www.seattle.gov/transportation/permits-and-services/permits/planting-in-the-right-of-way),
+rechecked December 12, 2026, specifies **Create New > Permits-Street Use > Short Term Use >
+Gardening/Planting** in the [Seattle Services Portal](https://cosaccela.seattle.gov/Portal/welcome.aspx),
+with attachment Document Type **Site Plan**. The builder only prepares and hands off: residents
+complete applicant/property details and additional portal requirements, review and file themselves.
+It never automates the portal or claims a permit is filed or approved.
 
 ## Decisions
 

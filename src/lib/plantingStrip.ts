@@ -22,6 +22,12 @@ export type Frontage = {
 };
 export type FrontageLookup = { frontages: Frontage[]; truncated: boolean };
 export type WidthScreen = "measurement-required" | "below-minimum" | "potentially-eligible";
+export type StripMeasurement = {
+  location: string;
+  frontage: string;
+  widthFeet: number | null;
+  confirmed: boolean;
+};
 
 export function screenMeasuredWidth(
   widthFeet: string,
