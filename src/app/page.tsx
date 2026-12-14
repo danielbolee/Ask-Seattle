@@ -1,13 +1,22 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { Answer, Signal, Source, StreamEvent } from "@/lib/schema";
 import { AddToMap } from "./add-to-map";
 import { SignalPanel } from "./signal-panel";
 import { TakeAction } from "./take-action";
+import type { GardeningIntent } from "@/lib/gardeningIntent";
+
+const GardeningPermitBuilder = dynamic(() => import("@/components/GardeningPermitBuilder"));
 
 const EXAMPLES = [
+  {
+    label: "Planting-strip garden",
+    problem: "I want a raised bed with herbs in the public planting strip between the sidewalk and the street",
+    location: "10th Ave & E Pine St, Seattle",
+  },
   {
     label: "Pothole",
     problem: "There's a deep pothole that's damaging cars",
@@ -71,6 +80,8 @@ export default function Home() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [retrievedOn, setRetrievedOn] = useState("");
+  const [gardening, setGardening] = useState<GardeningIntent | null>(null);
+  const [requestLocation, setRequestLocation] = useState("");
 
   async function run(p: string, l: string) {
     if (!p.trim() || loading) return;
@@ -85,6 +96,8 @@ export default function Home() {
     setSignal(null);
     setError("");
     setCopied(false);
+    setGardening(null);
+    setRequestLocation(l);
 
     try {
       const res = await fetch("/api/route-report", {
@@ -113,6 +126,7 @@ export default function Home() {
           else if (event.type === "queries") setQueries(event.queries);
           else if (event.type === "sources") setSources(event.sources);
           else if (event.type === "signal") setSignal(event.signal);
+          else if (event.type === "gardening") setGardening(event.intent);
           else if (event.type === "result") setResult(event.result);
           else if (event.type === "error") setError(event.message);
         }
@@ -159,6 +173,10 @@ export default function Home() {
           for you.
         </p>
       </header>
+
+      <Link href="/planting-strip" className="mb-5 block rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-900 hover:bg-emerald-100">
+        Planning a raised bed? Check your planting-strip frontage and width.
+      </Link>
 
       <form
         onSubmit={(e) => {
@@ -324,6 +342,8 @@ export default function Home() {
               </p>
             )}
           </div>
+
+          {gardening && !result.emergency && <GardeningPermitBuilder intent={gardening} location={requestLocation} />}
 
           <div className="border-t border-stone-200 px-5 py-4 sm:px-6">
             <p className="mb-2 text-xs font-medium uppercase tracking-wider text-stone-500">

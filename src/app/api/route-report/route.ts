@@ -3,6 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { tavilyExtract, tavilySearch, type TavilyResult } from "@/lib/tavily";
 import { buildSignal } from "@/lib/signal";
 import { AnswerSchema, PlanSchema, type Source, type StreamEvent } from "@/lib/schema";
+import { GARDENING_PLAN_INSTRUCTIONS, gardeningIntentForPlan } from "@/lib/gardeningIntent";
 
 export const maxDuration = 60;
 
@@ -67,10 +68,14 @@ export async function POST(req: Request) {
           model: "claude-haiku-5-5",
           max_tokens: 2000,
           output_config: { effort: "low", format: zodOutputFormat(PlanSchema) },
-          system: PLAN_SYSTEM,
+          system: `${PLAN_SYSTEM}\n${GARDENING_PLAN_INSTRUCTIONS}`,
           messages: [{ role: "user", content: userText }],
         });
         const plan = planResponse.parsed_output;
+        send({
+          type: "gardening",
+          intent: gardeningIntentForPlan(plan?.gardening, plan?.possible_emergency ?? false, plan?.issue_type ?? "other"),
+        });
         const queries = (plan?.queries ?? []).filter(Boolean).slice(0, 2);
         if (queries.length === 0) {
           queries.push(`how to report ${problem} Seattle`);

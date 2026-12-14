@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GardeningIntentSchema, type GardeningIntent } from "./gardeningIntent.ts";
 
 // Categories used by Seattle's Find It, Fix It / Customer Service Requests open data.
 export const CITY_CATEGORIES = [
@@ -74,6 +75,7 @@ export const NEIGHBOR_TOPICS = [
 ] as const;
 
 export const PlanSchema = z.object({
+  gardening: GardeningIntentSchema,
   queries: z
     .array(z.string())
     .describe("Two short English web search queries to find who has authority over this issue in Seattle or Washington State and how to file a complaint or get help"),
@@ -213,5 +215,6 @@ export type StreamEvent =
   | { type: "queries"; queries: string[] }
   | { type: "sources"; sources: Source[] }
   | { type: "signal"; signal: Signal }
+  | { type: "gardening"; intent: GardeningIntent | null }
   | { type: "result"; result: Answer }
   | { type: "error"; message: string };
